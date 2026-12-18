@@ -1,6 +1,6 @@
 {
   "name": "@reserva-aqui/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Reserva Aqui embed SDK — renders an interactive seat map inside an iframe and communicates via postMessage",
   "main": "dist/reserva-aqui.umd.js",
   "module": "dist/reserva-aqui.esm.js",

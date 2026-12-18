@@ -137,8 +137,8 @@ export type SeatingChartConfig = {
     workspaceKey: string;
     /** Public event ID used in X-ReservaAqui-Event-Id */
     event: string;
-    /** Embed mode applied at mount time */
-    mode?: 'manager' | 'simplified';
+    /** Use the simplified public map presentation; defaults to false. */
+    simplified?: boolean;
     /** Optional backend environment for session creation */
     environment?: ReservaAquiEnvironment;
     /** Optional session token for authenticated holds */

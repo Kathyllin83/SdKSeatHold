@@ -41,7 +41,7 @@ const chart = new SeatingChart({
   divId:        'seat-map',
   workspaceKey: 'pub_abc123',
   event:        'ID_DO_EVENTO',
-  mode:         'simplified',   // ou 'manager'
+  simplified:   true,           // false usa a apresentação normal
 
   // objects: [{ label, categoryKey, categoryName }] — tudo que ainda está disponível
   onReady(eventId, objects) {
@@ -256,7 +256,7 @@ type SeatingChartConfig = {
   divId: string;
   workspaceKey: string;
   event: string;                        // ID do evento
-  mode?: 'manager' | 'simplified';
+  simplified?: boolean;                 // padrão: false
   environment?: 'production' | 'sandbox';
   sessionToken?: string;
   sessionExpiresAt?: string | null;

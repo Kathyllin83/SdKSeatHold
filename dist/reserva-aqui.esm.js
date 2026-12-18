@@ -92,7 +92,7 @@ class E {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, i, t, r, n, o, a, c, d, l, u, f, g, p, m, y, k, S, v, T, w, A;
+    var s, i, t, r, n, o, a, c, l, d, u, f, g, p, m, y, k, S, v, T, w, A;
     switch (e.type) {
       case "reserva-aqui:ready":
         this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (i = (s = this.config).onReady) == null || i.call(s, e.eventId, e.objects ?? []);
@@ -111,7 +111,7 @@ class E {
         (c = (a = this.config).onCategoryChanged) == null || c.call(a, e.categoryKey);
         break;
       case "reserva-aqui:view_changed":
-        (l = (d = this.config).onViewChanged) == null || l.call(d, e.zoom, e.position);
+        (d = (l = this.config).onViewChanged) == null || d.call(l, e.zoom, e.position);
         break;
       case "reserva-aqui:hold_created":
         (f = (u = this.config).onHoldCreated) == null || f.call(u, e.holdId, e.holdToken, e.expiresAt, e.seatIds, e.items ?? []);
@@ -146,7 +146,7 @@ class E {
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
       ...this.sessionToken ? { session_token: this.sessionToken } : {},
-      ...this.config.mode ? { mode: this.config.mode } : {},
+      simplified: String(this.config.simplified ?? !1),
       // Asks the embed to talk with the `reserva-aqui:` message prefix.
       protocol: "reserva-aqui"
     });
