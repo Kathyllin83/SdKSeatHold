@@ -9,6 +9,8 @@ import type {
   SessionTokenResponse,
 } from './types';
 
+export const RESERVA_AQUI_BASE_URL = 'https://engine.reservaqui.io';
+
 export class SeatingChart {
   private readonly config: SeatingChartConfig;
   private iframe: HTMLIFrameElement | null = null;
@@ -31,7 +33,7 @@ export class SeatingChart {
     }
 
     const url = this.buildEmbedUrl();
-    this.iframeOrigin = new URL(this.config.baseUrl).origin;
+    this.iframeOrigin = new URL(RESERVA_AQUI_BASE_URL).origin;
 
     const iframe = document.createElement('iframe');
     iframe.src = url;
@@ -255,7 +257,7 @@ export class SeatingChart {
   }
 
   private buildEmbedUrl(): string {
-    const base = this.config.baseUrl.replace(/\/$/, '');
+    const base = RESERVA_AQUI_BASE_URL;
     const params = new URLSearchParams({
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
@@ -268,7 +270,7 @@ export class SeatingChart {
   }
 
   private getApiBaseUrl(): string {
-    return this.config.baseUrl.replace(/\/$/, '');
+    return RESERVA_AQUI_BASE_URL;
   }
 
   private buildHeaders(includeSessionToken: boolean, sessionToken?: string, includeEnvironment: boolean = false): HeadersInit {

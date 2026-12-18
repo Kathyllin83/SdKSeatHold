@@ -1,4 +1,5 @@
 import type { InventoryStatusResponse, PricingRule, SeatingChartConfig, SessionTokenResponse } from './types';
+export declare const RESERVA_AQUI_BASE_URL = "https://engine.reservaqui.io";
 export declare class SeatingChart {
     private readonly config;
     private iframe;

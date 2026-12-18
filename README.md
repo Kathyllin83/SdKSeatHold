@@ -22,7 +22,8 @@ Via CDN:
 |---|---|---|
 | `workspaceKey` | Chave pública do workspace | `pub_abc123` |
 | `event` | **ID numérico** do evento na tabela `events` | `"42"` |
-| `baseUrl` | URL base do seu servidor Reserva Aqui | `https://tickets.myapp.com` |
+
+O SDK já aponta para o servidor oficial `https://engine.reservaqui.io`; não é necessário configurar URL base na integração.
 
 > **Atenção:** `event` deve ser o ID numérico (`42`), não um slug (`"meu-show"`) nem um UUID. Se passar errado, o backend rejeita todas as requisições com 4xx.
 
@@ -38,7 +39,6 @@ import { SeatingChart } from '@reserva-aqui/sdk';
 
 const chart = new SeatingChart({
   divId:        'seat-map',
-  baseUrl:      'https://tickets.myapp.com',
   workspaceKey: 'pub_abc123',
   event:        'ID_DO_EVENTO',
   mode:         'simplified',   // ou 'manager'
@@ -133,7 +133,6 @@ import { SeatingChart } from '@reserva-aqui/sdk';
 
 const chart = new SeatingChart({
   divId:        'seat-map',
-  baseUrl:      'https://tickets.myapp.com',
   workspaceKey: 'pub_abc123',
   event:        '42',
 
@@ -186,7 +185,6 @@ Todas as requisições também enviam `credentials: 'include'` para suportar coo
 ```js
 const chart = new SeatingChart({
   divId: 'seat-map',
-  baseUrl: 'https://tickets.myapp.com',
   workspaceKey: 'pub_abc123',
   event: 'ID_DO_EVENTO',
 
@@ -256,7 +254,6 @@ chart.setPricing(rules)                // atualiza pricing em tempo real
 ```ts
 type SeatingChartConfig = {
   divId: string;
-  baseUrl: string;
   workspaceKey: string;
   event: string;                        // ID do evento
   mode?: 'manager' | 'simplified';

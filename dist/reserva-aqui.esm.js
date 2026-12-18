@@ -1,4 +1,5 @@
-class A {
+const h = "https://engine.reservaqui.io";
+class E {
   constructor(e) {
     this.iframe = null, this.messageHandler = null, this.iframeOrigin = "", this.sessionRefreshTimer = null, this.config = e, this.sessionToken = e.sessionToken ?? null, this.sessionExpiresAt = e.sessionExpiresAt ?? null;
   }
@@ -7,7 +8,7 @@ class A {
     if (!e)
       throw new Error(`[ReservaAqui] Element #${this.config.divId} not found.`);
     const s = this.buildEmbedUrl();
-    this.iframeOrigin = new URL(this.config.baseUrl).origin;
+    this.iframeOrigin = new URL(h).origin;
     const i = document.createElement("iframe");
     return i.src = s, i.style.width = this.resolveSize(this.config.width, "100%"), i.style.height = this.resolveSize(this.config.height, "600px"), i.style.border = "none", i.allow = "fullscreen", this.iframe = i, e.innerHTML = "", e.appendChild(i), this.messageHandler = (t) => {
       t.origin === this.iframeOrigin && this.handleMessage(t.data);
@@ -91,7 +92,7 @@ class A {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, i, t, r, n, o, a, h, c, l, d, u, f, g, p, m, y, k, S, v, T, w;
+    var s, i, t, r, n, o, a, c, d, l, u, f, g, p, m, y, k, S, v, T, w, A;
     switch (e.type) {
       case "reserva-aqui:ready":
         this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (i = (s = this.config).onReady) == null || i.call(s, e.eventId, e.objects ?? []);
@@ -107,19 +108,19 @@ class A {
         });
         break;
       case "reserva-aqui:category_changed":
-        (h = (a = this.config).onCategoryChanged) == null || h.call(a, e.categoryKey);
+        (c = (a = this.config).onCategoryChanged) == null || c.call(a, e.categoryKey);
         break;
       case "reserva-aqui:view_changed":
-        (l = (c = this.config).onViewChanged) == null || l.call(c, e.zoom, e.position);
+        (l = (d = this.config).onViewChanged) == null || l.call(d, e.zoom, e.position);
         break;
       case "reserva-aqui:hold_created":
-        (u = (d = this.config).onHoldCreated) == null || u.call(d, e.holdId, e.holdToken, e.expiresAt, e.seatIds, e.items ?? []);
+        (f = (u = this.config).onHoldCreated) == null || f.call(u, e.holdId, e.holdToken, e.expiresAt, e.seatIds, e.items ?? []);
         break;
       case "reserva-aqui:hold_released":
-        (g = (f = this.config).onHoldReleased) == null || g.call(f);
+        (p = (g = this.config).onHoldReleased) == null || p.call(g);
         break;
       case "reserva-aqui:state":
-        (m = (p = this.config).onState) == null || m.call(p, {
+        (y = (m = this.config).onState) == null || y.call(m, {
           eventId: e.eventId,
           selectedSeatIds: e.selectedSeatIds,
           holdId: e.holdId,
@@ -130,18 +131,18 @@ class A {
         });
         break;
       case "reserva-aqui:session_created":
-        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt, this.scheduleSessionRefresh(), (k = (y = this.config).onSessionCreated) == null || k.call(y, e.sessionToken, e.expiresAt);
+        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt, this.scheduleSessionRefresh(), (S = (k = this.config).onSessionCreated) == null || S.call(k, e.sessionToken, e.expiresAt);
         break;
       case "reserva-aqui:session_updated":
-        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt ?? null, this.scheduleSessionRefresh(), (v = (S = this.config).onSessionUpdated) == null || v.call(S, e.sessionToken, e.expiresAt);
+        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt ?? null, this.scheduleSessionRefresh(), (T = (v = this.config).onSessionUpdated) == null || T.call(v, e.sessionToken, e.expiresAt);
         break;
       case "reserva-aqui:error":
-        (w = (T = this.config).onError) == null || w.call(T, e.action, e.message);
+        (A = (w = this.config).onError) == null || A.call(w, e.action, e.message);
         break;
     }
   }
   buildEmbedUrl() {
-    const e = this.config.baseUrl.replace(/\/$/, ""), s = new URLSearchParams({
+    const e = h, s = new URLSearchParams({
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
       ...this.sessionToken ? { session_token: this.sessionToken } : {},
@@ -152,7 +153,7 @@ class A {
     return `${e}/embed/render?${s.toString()}`;
   }
   getApiBaseUrl() {
-    return this.config.baseUrl.replace(/\/$/, "");
+    return h;
   }
   buildHeaders(e, s, i = !1) {
     const t = {
@@ -224,5 +225,6 @@ class A {
   }
 }
 export {
-  A as SeatingChart
+  h as RESERVA_AQUI_BASE_URL,
+  E as SeatingChart
 };

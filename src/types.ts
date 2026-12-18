@@ -98,8 +98,6 @@ export type SeatingChartConfig = {
   workspaceKey: string;
   /** Public event ID used in X-ReservaAqui-Event-Id */
   event: string;
-  /** Base URL of your ReservaAqui server (e.g. https://tickets.myapp.com) */
-  baseUrl: string;
   /** Embed mode applied at mount time */
   mode?: 'manager' | 'simplified';
   /** Optional backend environment for session creation */
