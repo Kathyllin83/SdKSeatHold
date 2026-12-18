@@ -117,7 +117,7 @@ class E {
         (f = (u = this.config).onHoldCreated) == null || f.call(u, e.holdId, e.holdToken, e.expiresAt, e.seatIds, e.items ?? []);
         break;
       case "reserva-aqui:hold_released":
-        (p = (g = this.config).onHoldReleased) == null || p.call(g);
+        (p = (g = this.config).onHoldReleased) == null || p.call(g, e.seatIds ?? [], e.items ?? []);
         break;
       case "reserva-aqui:state":
         (y = (m = this.config).onState) == null || y.call(m, {

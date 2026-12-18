@@ -108,6 +108,8 @@ export type OutgoingMessage = {
     items?: MapObject[];
 } | {
     type: 'reserva-aqui:hold_released';
+    seatIds?: Array<string | number>;
+    items?: MapObject[];
 } | {
     type: 'reserva-aqui:state';
     eventId: string;
@@ -165,7 +167,8 @@ export type SeatingChartConfig = {
     }) => void;
     /** Since the session-token refactor, `holdId` and `holdToken` both mirror `sessionToken`. */
     onHoldCreated?: (holdId: number | string, holdToken: string | null, expiresAt: string | null, seatIds: Array<string | number>, items: MapObject[]) => void;
-    onHoldReleased?: () => void;
+    /** `seatIds` and `items` identify the places released from the hold. */
+    onHoldReleased?: (seatIds: Array<string | number>, items: MapObject[]) => void;
     onState?: (state: SessionState) => void;
     onSessionCreated?: (sessionToken: string, expiresAt: string) => void;
     onSessionUpdated?: (sessionToken: string | null, expiresAt: string | null) => void;

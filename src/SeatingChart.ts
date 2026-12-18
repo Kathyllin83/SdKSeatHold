@@ -221,7 +221,7 @@ export class SeatingChart {
         break;
 
       case 'reserva-aqui:hold_released':
-        this.config.onHoldReleased?.();
+        this.config.onHoldReleased?.(data.seatIds ?? [], data.items ?? []);
         break;
 
       case 'reserva-aqui:state':
