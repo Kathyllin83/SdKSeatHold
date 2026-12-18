@@ -92,7 +92,7 @@ class E {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, i, t, r, n, o, a, c, l, d, u, f, g, p, m, y, k, S, v, T, w, A;
+    var s, i, t, r, n, o, a, c, l, d, u, f, g, p, m, y, k, S, v, T, w, b;
     switch (e.type) {
       case "reserva-aqui:ready":
         this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (i = (s = this.config).onReady) == null || i.call(s, e.eventId, e.objects ?? []);
@@ -104,7 +104,7 @@ class E {
         (o = (n = this.config).onObjectClicked) == null || o.call(n, e.objectId, e.objectType, {
           label: e.label,
           categoryKey: e.categoryKey ?? null,
-          categoryName: e.categoryName ?? null
+          categoryLabel: e.categoryLabel ?? null
         });
         break;
       case "reserva-aqui:category_changed":
@@ -137,7 +137,7 @@ class E {
         this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt ?? null, this.scheduleSessionRefresh(), (T = (v = this.config).onSessionUpdated) == null || T.call(v, e.sessionToken, e.expiresAt);
         break;
       case "reserva-aqui:error":
-        (A = (w = this.config).onError) == null || A.call(w, e.action, e.message);
+        (b = (w = this.config).onError) == null || b.call(w, e.action, e.message);
         break;
     }
   }

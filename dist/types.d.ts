@@ -38,8 +38,8 @@ export type MapObject = {
     label: string;
     /** Key of the object's category, defined in the Builder */
     categoryKey: string | null;
-    /** Name of the object's category, defined in the Builder */
-    categoryName: string | null;
+    /** Label of the object's category, defined in the Builder */
+    categoryLabel: string | null;
 };
 export type SessionState = {
     eventId: string;
@@ -88,7 +88,7 @@ export type OutgoingMessage = {
     objectType: string;
     label: string;
     categoryKey: string | null;
-    categoryName: string | null;
+    categoryLabel: string | null;
 } | {
     type: 'reserva-aqui:category_changed';
     categoryKey: string | null;

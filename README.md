@@ -43,12 +43,12 @@ const chart = new SeatingChart({
   event:        'ID_DO_EVENTO',
   simplified:   true,           // false usa a apresentação normal
 
-  // objects: [{ label, categoryKey, categoryName }] — tudo que ainda está disponível
+  // objects: [{ label, categoryKey, categoryLabel }] — tudo que ainda está disponível
   onReady(eventId, objects) {
     console.log('Mapa pronto', eventId, objects);
   },
 
-  // items: [{ label: 'C-14', categoryKey: '1', categoryName: 'Fila C' }]
+  // items: [{ label: 'C-14', categoryKey: '1', categoryLabel: 'Fila C' }]
   onSelectionChanged(seatIds, items) {
     console.log('Seleção atual:', items);
   },
@@ -114,7 +114,7 @@ const chart = new SeatingChart({
   // ...
   onHoldCreated(holdId, holdToken, expiresAt, seatIds, items) {
     // holdId === holdToken === sessionToken (após o refactor de session-token)
-    // items: [{ label, categoryKey, categoryName }] — o label é único no mapa
+    // items: [{ label, categoryKey, categoryLabel }] — o label é único no mapa
     fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -281,7 +281,7 @@ type SeatingChartConfig = {
 type MapObject = {
   label: string;              // definido no Builder, único no mapa
   categoryKey: string | null; // chave da categoria definida no Builder
-  categoryName: string | null;
+  categoryLabel: string | null;
 };
 
 type PricingRule = {

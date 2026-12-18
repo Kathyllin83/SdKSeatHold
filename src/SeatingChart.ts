@@ -204,7 +204,7 @@ export class SeatingChart {
         this.config.onObjectClicked?.(data.objectId, data.objectType, {
           label: data.label,
           categoryKey: data.categoryKey ?? null,
-          categoryName: data.categoryName ?? null,
+          categoryLabel: data.categoryLabel ?? null,
         });
         break;
 

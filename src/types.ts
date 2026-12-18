@@ -52,8 +52,8 @@ export type MapObject = {
   label: string;
   /** Key of the object's category, defined in the Builder */
   categoryKey: string | null;
-  /** Name of the object's category, defined in the Builder */
-  categoryName: string | null;
+  /** Label of the object's category, defined in the Builder */
+  categoryLabel: string | null;
 };
 
 export type SessionState = {
@@ -81,7 +81,7 @@ export type IncomingMessage =
 export type OutgoingMessage =
   | { type: 'reserva-aqui:ready'; eventId: string; objects?: MapObject[]; categories?: SectionSummary[] }
   | { type: 'reserva-aqui:selection_changed'; seatIds: Array<string | number>; items: MapObject[] }
-  | { type: 'reserva-aqui:object_clicked'; objectId: number | string; objectType: string; label: string; categoryKey: string | null; categoryName: string | null }
+  | { type: 'reserva-aqui:object_clicked'; objectId: number | string; objectType: string; label: string; categoryKey: string | null; categoryLabel: string | null }
   | { type: 'reserva-aqui:category_changed'; categoryKey: string | null }
   | { type: 'reserva-aqui:view_changed'; zoom: number; position: { x: number; y: number } }
   | { type: 'reserva-aqui:hold_created'; holdId: number | string; holdToken: string | null; expiresAt: string | null; seatIds: Array<string | number>; items?: MapObject[] }
