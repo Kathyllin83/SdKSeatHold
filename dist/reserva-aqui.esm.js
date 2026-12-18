@@ -1,6 +1,6 @@
-class x {
+class A {
   constructor(e) {
-    this.iframe = null, this.messageHandler = null, this.iframeOrigin = "", this.sessionRefreshTimer = null, this.config = e, this.sessionToken = e.sessionToken ?? null, this.sessionExpiresAt = e.sessionExpiresAt ?? null, /^\d+$/.test(e.event) || console.warn(`[ReservaAqui] config.event "${e.event}" does not look like a numeric event ID. X-SeatHold-Event-Id must be the numeric database ID of the event, not a slug or UUID.`);
+    this.iframe = null, this.messageHandler = null, this.iframeOrigin = "", this.sessionRefreshTimer = null, this.config = e, this.sessionToken = e.sessionToken ?? null, this.sessionExpiresAt = e.sessionExpiresAt ?? null;
   }
   render() {
     const e = document.getElementById(this.config.divId);
@@ -47,7 +47,7 @@ class x {
     return this.requestSessionToken("updated");
   }
   async requestSessionToken(e) {
-    var t, n, r, o;
+    var t, r, n, o;
     const s = await fetch(`${this.getApiBaseUrl()}/api/session-tokens`, {
       method: "POST",
       credentials: "include",
@@ -55,7 +55,7 @@ class x {
     }), i = await this.parseJson(s);
     if (!s.ok)
       throw this.createApiError("createSessionToken", s.status, i);
-    return this.sessionToken = i.session_token, this.sessionExpiresAt = i.expires_at, this.scheduleSessionRefresh(), this.syncIframeSession(i.session_token, i.expires_at), e === "created" ? (n = (t = this.config).onSessionCreated) == null || n.call(t, i.session_token, i.expires_at) : (o = (r = this.config).onSessionUpdated) == null || o.call(r, i.session_token, i.expires_at), i;
+    return this.sessionToken = i.session_token, this.sessionExpiresAt = i.expires_at, this.scheduleSessionRefresh(), this.syncIframeSession(i.session_token, i.expires_at), e === "created" ? (r = (t = this.config).onSessionCreated) == null || r.call(t, i.session_token, i.expires_at) : (o = (n = this.config).onSessionUpdated) == null || o.call(n, i.session_token, i.expires_at), i;
   }
   async ensureValidSession() {
     return !this.sessionToken || this.isSessionNearExpiry() ? this.requestSessionToken(this.sessionToken ? "updated" : "created") : {
@@ -75,11 +75,11 @@ class x {
   async releaseByLabel(e) {
     return await this.ensureValidSession(), this.postProtectedJson(`/api/inventory/${encodeURIComponent(e)}/release`);
   }
-  validateAndSetPricing(e, s, i) {
-    const t = (s == null ? void 0 : s.map((n) => n.key).filter(Boolean)) ?? i ?? [];
-    if (t.length > 0)
-      for (const n of e)
-        t.includes(n.category) || console.warn(`[ReservaAqui] Pricing category "${n.category}" has no matching section key in the embed payload — it will have no effect.`);
+  validateAndSetPricing(e, s) {
+    const i = (s == null ? void 0 : s.map((t) => t.key).filter(Boolean)) ?? [];
+    if (i.length > 0)
+      for (const t of e)
+        i.includes(t.category) || console.warn(`[ReservaAqui] Pricing category "${t.category}" has no matching section key in the embed payload — it will have no effect.`);
     this.setPricing(e);
   }
   send(e) {
@@ -91,35 +91,35 @@ class x {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, i, t, n, r, o, a, c, l, d, u, f, g, p, m, y, k, v, S, b, T, w, A;
+    var s, i, t, r, n, o, a, h, c, l, d, u, f, g, p, m, y, k, S, v, T, w;
     switch (e.type) {
       case "reserva-aqui:ready":
-        const E = ((s = e.sections) == null ? void 0 : s.map((h) => h.key)) ?? e.objectKeys;
-        if (E)
-          for (const h of E)
-            h || console.warn("[ReservaAqui] A bookable section has no key — it will not be commercially addressable.");
-        this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.sections, e.objectKeys), (t = (i = this.config).onReady) == null || t.call(i, e.eventId, e.objectKeys);
+        this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (i = (s = this.config).onReady) == null || i.call(s, e.eventId, e.objects ?? []);
         break;
       case "reserva-aqui:selection_changed":
-        (r = (n = this.config).onSelectionChanged) == null || r.call(n, e.seatIds, e.ticketTypes, e.objectKeys, e.items, e.pricingSelection);
+        (r = (t = this.config).onSelectionChanged) == null || r.call(t, e.seatIds, e.items ?? []);
         break;
       case "reserva-aqui:object_clicked":
-        (a = (o = this.config).onObjectClicked) == null || a.call(o, e.objectId, e.objectType, e.objectKey, e.categoryKey);
+        (o = (n = this.config).onObjectClicked) == null || o.call(n, e.objectId, e.objectType, {
+          label: e.label,
+          categoryKey: e.categoryKey ?? null,
+          categoryName: e.categoryName ?? null
+        });
         break;
       case "reserva-aqui:category_changed":
-        (l = (c = this.config).onCategoryChanged) == null || l.call(c, e.categoryKey);
+        (h = (a = this.config).onCategoryChanged) == null || h.call(a, e.categoryKey);
         break;
       case "reserva-aqui:view_changed":
-        (u = (d = this.config).onViewChanged) == null || u.call(d, e.zoom, e.position);
+        (l = (c = this.config).onViewChanged) == null || l.call(c, e.zoom, e.position);
         break;
       case "reserva-aqui:hold_created":
-        (g = (f = this.config).onHoldCreated) == null || g.call(f, e.holdId, e.holdToken, e.expiresAt, e.seatIds, e.ticketTypes, e.objectKeys ?? [], e.items ?? []);
+        (u = (d = this.config).onHoldCreated) == null || u.call(d, e.holdId, e.holdToken, e.expiresAt, e.seatIds, e.items ?? []);
         break;
       case "reserva-aqui:hold_released":
-        (m = (p = this.config).onHoldReleased) == null || m.call(p);
+        (g = (f = this.config).onHoldReleased) == null || g.call(f);
         break;
       case "reserva-aqui:state":
-        (k = (y = this.config).onState) == null || k.call(y, {
+        (m = (p = this.config).onState) == null || m.call(p, {
           eventId: e.eventId,
           selectedSeatIds: e.selectedSeatIds,
           holdId: e.holdId,
@@ -130,13 +130,13 @@ class x {
         });
         break;
       case "reserva-aqui:session_created":
-        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt, this.scheduleSessionRefresh(), (S = (v = this.config).onSessionCreated) == null || S.call(v, e.sessionToken, e.expiresAt);
+        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt, this.scheduleSessionRefresh(), (k = (y = this.config).onSessionCreated) == null || k.call(y, e.sessionToken, e.expiresAt);
         break;
       case "reserva-aqui:session_updated":
-        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt ?? null, this.scheduleSessionRefresh(), (T = (b = this.config).onSessionUpdated) == null || T.call(b, e.sessionToken, e.expiresAt);
+        this.sessionToken = e.sessionToken, this.sessionExpiresAt = e.expiresAt ?? null, this.scheduleSessionRefresh(), (v = (S = this.config).onSessionUpdated) == null || v.call(S, e.sessionToken, e.expiresAt);
         break;
       case "reserva-aqui:error":
-        (A = (w = this.config).onError) == null || A.call(w, e.action, e.message);
+        (w = (T = this.config).onError) == null || w.call(T, e.action, e.message);
         break;
     }
   }
@@ -145,7 +145,9 @@ class x {
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
       ...this.sessionToken ? { session_token: this.sessionToken } : {},
-      ...this.config.mode ? { mode: this.config.mode } : {}
+      ...this.config.mode ? { mode: this.config.mode } : {},
+      // Asks the embed to talk with the `reserva-aqui:` message prefix.
+      protocol: "reserva-aqui"
     });
     return `${e}/embed/render?${s.toString()}`;
   }
@@ -158,10 +160,10 @@ class x {
       "X-SeatHold-Public-Key": this.config.workspaceKey
     };
     if (e) {
-      const n = s ?? this.sessionToken;
-      if (!n)
+      const r = s ?? this.sessionToken;
+      if (!r)
         throw this.createApiError("missingSessionToken", 400, { code: "session_token_required" });
-      t["X-SeatHold-Session-Token"] = n;
+      t["X-SeatHold-Session-Token"] = r;
     }
     return i && this.config.environment && (t["X-SeatHold-Environment"] = this.config.environment), t;
   }
@@ -196,8 +198,8 @@ class x {
   }
   createApiError(e, s, i) {
     var o, a;
-    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, n = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, r = new Error(n ?? `ReservaAqui API request failed for ${e}`);
-    return r.code = t, r.status = s, r.payload = i, (a = (o = this.config).onError) == null || a.call(o, e, r.message), r;
+    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, r = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, n = new Error(r ?? `ReservaAqui API request failed for ${e}`);
+    return n.code = t, n.status = s, n.payload = i, (a = (o = this.config).onError) == null || a.call(o, e, n.message), n;
   }
   isSessionNearExpiry() {
     if (!this.sessionExpiresAt) return !1;
@@ -222,5 +224,5 @@ class x {
   }
 }
 export {
-  x as SeatingChart
+  A as SeatingChart
 };
