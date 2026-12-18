@@ -22,9 +22,6 @@ export class SeatingChart {
     this.config = config;
     this.sessionToken = config.sessionToken ?? null;
     this.sessionExpiresAt = config.sessionExpiresAt ?? null;
-    if (!/^\d+$/.test(config.event)) {
-      console.warn(`[ReservaAqui] config.event "${config.event}" does not look like a numeric event ID. X-SeatHold-Event-Id must be the numeric database ID of the event, not a slug or UUID.`);
-    }
   }
 
   render(): this {
@@ -168,8 +165,8 @@ export class SeatingChart {
     return this.postProtectedJson<InventoryStatusResponse>(`/api/inventory/${encodeURIComponent(label)}/release`);
   }
 
-  private validateAndSetPricing(pricing: PricingRule[], sections?: SectionSummary[], fallbackKeys?: string[]): void {
-    const validKeys = sections?.map((section) => section.key).filter(Boolean) ?? fallbackKeys ?? [];
+  private validateAndSetPricing(pricing: PricingRule[], categories?: SectionSummary[]): void {
+    const validKeys = categories?.map((category) => category.key).filter(Boolean) ?? [];
     if (validKeys.length > 0) {
       for (const rule of pricing) {
         if (!validKeys.includes(rule.category)) {
@@ -191,26 +188,22 @@ export class SeatingChart {
   private handleMessage(data: OutgoingMessage): void {
     switch (data.type) {
       case 'reserva-aqui:ready':
-        const readyKeys = data.sections?.map((section) => section.key) ?? data.objectKeys;
-        if (readyKeys) {
-          for (const key of readyKeys) {
-            if (!key) {
-              console.warn('[ReservaAqui] A bookable section has no key — it will not be commercially addressable.');
-            }
-          }
-        }
         if (this.config.pricing && this.config.pricing.length > 0) {
-          this.validateAndSetPricing(this.config.pricing, data.sections, data.objectKeys);
+          this.validateAndSetPricing(this.config.pricing, data.categories);
         }
-        this.config.onReady?.(data.eventId, data.objectKeys);
+        this.config.onReady?.(data.eventId, data.objects ?? []);
         break;
 
       case 'reserva-aqui:selection_changed':
-        this.config.onSelectionChanged?.(data.seatIds, data.ticketTypes, data.objectKeys, data.items, data.pricingSelection);
+        this.config.onSelectionChanged?.(data.seatIds, data.items ?? []);
         break;
 
       case 'reserva-aqui:object_clicked':
-        this.config.onObjectClicked?.(data.objectId, data.objectType, data.objectKey, data.categoryKey);
+        this.config.onObjectClicked?.(data.objectId, data.objectType, {
+          label: data.label,
+          categoryKey: data.categoryKey ?? null,
+          categoryName: data.categoryName ?? null,
+        });
         break;
 
       case 'reserva-aqui:category_changed':
@@ -222,7 +215,7 @@ export class SeatingChart {
         break;
 
       case 'reserva-aqui:hold_created':
-        this.config.onHoldCreated?.(data.holdId, data.holdToken, data.expiresAt, data.seatIds, data.ticketTypes, data.objectKeys ?? [], data.items ?? []);
+        this.config.onHoldCreated?.(data.holdId, data.holdToken, data.expiresAt, data.seatIds, data.items ?? []);
         break;
 
       case 'reserva-aqui:hold_released':
@@ -268,6 +261,8 @@ export class SeatingChart {
       workspace_key: this.config.workspaceKey,
       ...(this.sessionToken ? { session_token: this.sessionToken } : {}),
       ...(this.config.mode ? { mode: this.config.mode } : {}),
+      // Asks the embed to talk with the `reserva-aqui:` message prefix.
+      protocol: 'reserva-aqui',
     });
     return `${base}/embed/render?${params.toString()}`;
   }

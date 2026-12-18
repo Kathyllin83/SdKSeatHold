@@ -40,15 +40,17 @@ const chart = new SeatingChart({
   divId:        'seat-map',
   baseUrl:      'https://tickets.myapp.com',
   workspaceKey: 'pub_abc123',
-  event:        '42',           // ID numérico do evento
+  event:        'ID_DO_EVENTO',
   mode:         'simplified',   // ou 'manager'
 
-  onReady(eventId, objectKeys) {
-    console.log('Mapa pronto', eventId);
+  // objects: [{ label, categoryKey, categoryName }] — tudo que ainda está disponível
+  onReady(eventId, objects) {
+    console.log('Mapa pronto', eventId, objects);
   },
 
-  onSelectionChanged(seatIds, ticketTypes, objectKeys, items, pricingSelection) {
-    console.log('Seleção atual:', seatIds);
+  // items: [{ label: 'C-14', categoryKey: '1', categoryName: 'Fila C' }]
+  onSelectionChanged(seatIds, items) {
+    console.log('Seleção atual:', items);
   },
 
   onError(action, message) {
@@ -110,13 +112,13 @@ Quando o mapa interno cria um hold, o SDK dispara `onHoldCreated`:
 ```js
 const chart = new SeatingChart({
   // ...
-  onHoldCreated(holdId, holdToken, expiresAt, seatIds, ticketTypes, objectKeys, items) {
+  onHoldCreated(holdId, holdToken, expiresAt, seatIds, items) {
     // holdId === holdToken === sessionToken (após o refactor de session-token)
-    // Envie para o seu backend finalizar o pedido
+    // items: [{ label, categoryKey, categoryName }] — o label é único no mapa
     fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionToken: holdId, seatIds, ticketTypes }),
+      body: JSON.stringify({ sessionToken: holdId, items }),
     });
   },
 }).render();
@@ -186,26 +188,21 @@ const chart = new SeatingChart({
   divId: 'seat-map',
   baseUrl: 'https://tickets.myapp.com',
   workspaceKey: 'pub_abc123',
-  event: '42',
+  event: 'ID_DO_EVENTO',
 
   pricing: [
     {
-      category: 'pista',   // deve bater com sections[].key do embed
+      category: 'pista',   // chave da categoria definida no Builder
       ticketTypes: [
         { id: 'inteira', label: 'Inteira', price: 120, currency: 'BRL' },
         { id: 'meia',    label: 'Meia',    price: 60,  currency: 'BRL' },
       ],
     },
   ],
-
-  onSelectionChanged(seatIds, ticketTypes, objectKeys, items, pricingSelection) {
-    // ticketTypes: { "seat-42": "inteira" }
-    // pricingSelection: { "seat-42": "inteira" }
-  },
 }).render();
 ```
 
-O `category` em `pricing` deve ser exatamente o `key` que aparece em `sections[]` no evento `onReady` ou `getBuilder()`.
+O `category` em `pricing` deve ser exatamente a chave da categoria (`categoryKey`) definida no Builder.
 
 ---
 
@@ -261,7 +258,7 @@ type SeatingChartConfig = {
   divId: string;
   baseUrl: string;
   workspaceKey: string;
-  event: string;                        // ID numérico como string
+  event: string;                        // ID do evento
   mode?: 'manager' | 'simplified';
   environment?: 'production' | 'sandbox';
   sessionToken?: string;
@@ -270,12 +267,12 @@ type SeatingChartConfig = {
   pricing?: PricingRule[];
   height?: number | string;             // padrão: 600px
   width?: number | string;              // padrão: 100%
-  onReady?: (eventId: string, objectKeys?: string[]) => void;
-  onSelectionChanged?: (seatIds, ticketTypes, objectKeys, items, pricingSelection) => void;
-  onObjectClicked?: (objectId, objectType, objectKey?, categoryKey?) => void;
+  onReady?: (eventId: string, objects: MapObject[]) => void;
+  onSelectionChanged?: (seatIds: Array<string | number>, items: MapObject[]) => void;
+  onObjectClicked?: (objectId, objectType, object: MapObject) => void;
   onCategoryChanged?: (categoryKey: string | null) => void;
   onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
-  onHoldCreated?: (holdId, holdToken, expiresAt, seatIds, ticketTypes, objectKeys, items) => void;
+  onHoldCreated?: (holdId, holdToken, expiresAt, seatIds, items: MapObject[]) => void;
   onHoldReleased?: () => void;
   onState?: (state: SessionState) => void;
   onSessionCreated?: (sessionToken: string, expiresAt: string) => void;
@@ -283,8 +280,15 @@ type SeatingChartConfig = {
   onError?: (action: string, message: string) => void;
 };
 
+// Assento, lugar de mesa, mesa ou área (camarote é área)
+type MapObject = {
+  label: string;              // definido no Builder, único no mapa
+  categoryKey: string | null; // chave da categoria definida no Builder
+  categoryName: string | null;
+};
+
 type PricingRule = {
-  category: string;       // deve bater com sections[].key
+  category: string;       // chave da categoria (categoryKey)
   ticketTypes: TicketType[];
 };
 
