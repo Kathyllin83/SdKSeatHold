@@ -55,7 +55,7 @@ Solicita a liberação do hold associado à seleção atual. Os objetos liberado
 
 ### `updateHoldToken(holdToken, expiresAt?)`
 
-Atualiza a sessão do mapa com `holdToken: string` e, opcionalmente, `expiresAt: string | null` em formato ISO 8601. Se o token mudar sem uma nova expiração, a validade anterior deixa de valer. A atualização é informada por `onHoldTokenUpdated`.
+Atualiza a sessão do mapa com `holdToken: string` e, opcionalmente, `expiresAt: string | null` em formato ISO 8601. A atualização é informada por `onHoldTokenUpdated`.
 
 ### `requestState()`
 
