@@ -8,7 +8,7 @@ export declare class SeatingChart {
     private categories;
     private holdToken;
     private holdTokenExpiresAt;
-    private holdTokenRefreshTimer;
+    private sessionExpired;
     constructor(config: SeatingChartConfig);
     render(): this;
     destroy(): void;
@@ -21,7 +21,10 @@ export declare class SeatingChart {
     createHoldToken(): Promise<HoldTokenResponse>;
     refreshHoldToken(): Promise<HoldTokenResponse>;
     private requestHoldToken;
-    ensureValidHoldToken(): Promise<HoldTokenResponse>;
+    ensureValidHoldToken(): Promise<{
+        holdToken: string;
+        expiresAt: string | null;
+    }>;
     getBuilder<T = unknown>(): Promise<T>;
     getInventory<T = unknown>(): Promise<T>;
     holdByLabel(label: string): Promise<InventoryStatusResponse>;
@@ -36,8 +39,8 @@ export declare class SeatingChart {
     private postProtectedJson;
     private parseJson;
     private createApiError;
-    private isHoldTokenNearExpiry;
-    private scheduleHoldTokenRefresh;
+    private isHoldTokenExpired;
+    private notifySessionExpired;
     private syncIframeSession;
     private resolveSize;
 }

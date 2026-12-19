@@ -21,7 +21,7 @@ export class SeatingChart {
   private categories: SectionSummary[] = [];
   private holdToken: string | null;
   private holdTokenExpiresAt: string | null;
-  private holdTokenRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private sessionExpired = false;
 
   constructor(config: SeatingChartConfig) {
     this.config = config;
@@ -63,10 +63,6 @@ export class SeatingChart {
       window.removeEventListener('message', this.messageHandler);
       this.messageHandler = null;
     }
-    if (this.holdTokenRefreshTimer) {
-      clearTimeout(this.holdTokenRefreshTimer);
-      this.holdTokenRefreshTimer = null;
-    }
     if (this.iframe) {
       this.iframe.remove();
       this.iframe = null;
@@ -90,6 +86,10 @@ export class SeatingChart {
   }
 
   updateHoldToken(holdToken: string, expiresAt?: string | null): void {
+    if (this.sessionExpired) {
+      this.config.onError?.('updateHoldToken', 'The token expired. Destroy this chart and create a new SeatingChart instance.');
+      return;
+    }
     const tokenChanged = holdToken !== this.holdToken;
     this.holdToken = holdToken;
     if (expiresAt != null) {
@@ -97,7 +97,6 @@ export class SeatingChart {
     } else if (tokenChanged) {
       this.holdTokenExpiresAt = null;
     }
-    this.scheduleHoldTokenRefresh();
     this.send({ type: 'reserva-aqui:update_session', holdToken, expiresAt });
   }
 
@@ -118,6 +117,12 @@ export class SeatingChart {
   }
 
   private async requestHoldToken(trigger: 'created' | 'updated'): Promise<HoldTokenResponse> {
+    if (this.sessionExpired) {
+      throw this.createApiError('createHoldToken', 401, {
+        code: 'invalid_or_expired_session_token',
+        message: 'The chart token expired. Destroy this chart and create a new SeatingChart instance.',
+      });
+    }
     const response = await fetch(`${this.getApiBaseUrl()}/api/session-tokens`, {
       method: 'POST',
       credentials: 'include',
@@ -131,8 +136,9 @@ export class SeatingChart {
     const holdTokenResponse = { holdToken: payload.session_token, expiresAt: payload.expires_at };
     this.holdToken = holdTokenResponse.holdToken;
     this.holdTokenExpiresAt = holdTokenResponse.expiresAt;
-    this.scheduleHoldTokenRefresh();
-    this.syncIframeSession(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
+    if (this.iframe) {
+      this.syncIframeSession(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
+    }
     if (trigger === 'created') {
       this.config.onHoldTokenCreated?.(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
     } else {
@@ -141,14 +147,23 @@ export class SeatingChart {
     return holdTokenResponse;
   }
 
-  async ensureValidHoldToken(): Promise<HoldTokenResponse> {
-    if (!this.holdToken || this.isHoldTokenNearExpiry()) {
-      return this.requestHoldToken(this.holdToken ? 'updated' : 'created');
+  async ensureValidHoldToken(): Promise<{ holdToken: string; expiresAt: string | null }> {
+    if (!this.holdToken) {
+      throw this.createApiError('missingHoldToken', 400, { code: 'session_token_required' });
+    }
+    if (this.isHoldTokenExpired()) {
+      const expiredToken = this.holdToken;
+      const expiresAt = this.holdTokenExpiresAt;
+      this.notifySessionExpired(expiredToken, expiresAt, true);
+      throw this.createApiError('expiredHoldToken', 401, {
+        code: 'invalid_or_expired_session_token',
+        message: 'The session token has expired. The integrator must provide a new token.',
+      });
     }
 
     return {
       holdToken: this.holdToken,
-      expiresAt: this.holdTokenExpiresAt ?? new Date(0).toISOString(),
+      expiresAt: this.holdTokenExpiresAt,
     };
   }
 
@@ -241,15 +256,19 @@ export class SeatingChart {
       case 'reserva-aqui:session_created':
         this.holdToken = data.holdToken;
         this.holdTokenExpiresAt = data.expiresAt;
-        this.scheduleHoldTokenRefresh();
+        this.sessionExpired = false;
         this.config.onHoldTokenCreated?.(data.holdToken, data.expiresAt);
         break;
 
       case 'reserva-aqui:session_updated':
         this.holdToken = data.holdToken;
         this.holdTokenExpiresAt = data.expiresAt ?? null;
-        this.scheduleHoldTokenRefresh();
+        this.sessionExpired = false;
         this.config.onHoldTokenUpdated?.(data.holdToken, data.expiresAt);
+        break;
+
+      case 'reserva-aqui:hold_token_expired':
+        this.notifySessionExpired(data.holdToken, data.expiresAt, false);
         break;
 
       case 'reserva-aqui:error':
@@ -341,33 +360,31 @@ export class SeatingChart {
     error.status = status;
     error.payload = payload;
     this.config.onError?.(action, error.message);
+    if (payloadCode === 'invalid_or_expired_session_token') {
+      this.notifySessionExpired(this.holdToken, this.holdTokenExpiresAt, true);
+    }
     return error;
   }
 
-  private isHoldTokenNearExpiry(): boolean {
+  private isHoldTokenExpired(): boolean {
     if (!this.holdTokenExpiresAt) return false;
-    const refreshBufferMs = this.config.holdTokenRefreshBufferMs ?? 30_000;
-    return Date.parse(this.holdTokenExpiresAt) - Date.now() <= refreshBufferMs;
+    const expiresAt = Date.parse(this.holdTokenExpiresAt);
+    return Number.isFinite(expiresAt) && expiresAt <= Date.now();
   }
 
-  private scheduleHoldTokenRefresh(): void {
-    if (this.holdTokenRefreshTimer) {
-      clearTimeout(this.holdTokenRefreshTimer);
-      this.holdTokenRefreshTimer = null;
+  private notifySessionExpired(
+    holdToken: string | null,
+    expiresAt: string | null,
+    notifyIframe: boolean,
+  ): void {
+    if (this.sessionExpired) return;
+    this.sessionExpired = true;
+    this.holdToken = null;
+    this.holdTokenExpiresAt = null;
+    if (notifyIframe) {
+      this.send({ type: 'reserva-aqui:hold_token_expired', holdToken, expiresAt });
     }
-    if (!this.holdTokenExpiresAt) return;
-
-    const refreshBufferMs = this.config.holdTokenRefreshBufferMs ?? 30_000;
-    const delay = Date.parse(this.holdTokenExpiresAt) - Date.now() - refreshBufferMs;
-    if (delay <= 0) return;
-
-    this.holdTokenRefreshTimer = setTimeout(async () => {
-      try {
-        await this.requestHoldToken('updated');
-      } catch {
-        // Errors are already surfaced through onError.
-      }
-    }, delay);
+    this.config.onHoldTokenExpired?.(holdToken, expiresAt);
   }
 
   private syncIframeSession(holdToken: string, expiresAt: string): void {

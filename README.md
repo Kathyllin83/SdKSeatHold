@@ -62,22 +62,32 @@ const chart = new SeatingChart({
 
 ---
 
-### Passo 2 — Criar hold token (obrigatório antes de qualquer hold)
+### Passo 2 — Fornecer o hold token
 
-O SDK cria e gerencia o token automaticamente. Basta chamar antes de fazer o hold:
-
-```js
-// O SDK verifica se o token ainda é válido; recria se estiver perto de expirar.
-const { holdToken, expiresAt } = await chart.ensureValidHoldToken();
-```
-
-Ou se quiser criar explicitamente na primeira vez:
+A sessão pertence ao integrador. Passe o token e, se souber, a validade dele na configuração:
 
 ```js
-const { holdToken, expiresAt } = await chart.createHoldToken();
+let chart;
+function createChart() {
+  chart = new SeatingChart({
+    divId: 'seat-map',
+    workspaceKey: 'pub_abc123',
+    event: '42',
+    onHoldTokenExpired(expiredToken, expiresAt) {
+      console.log('Token expirado', { expiredToken, expiresAt });
+      chart.destroy();
+      createChart(); // nova instância, sem reutilizar o token vencido
+    },
+  }).render();
+}
+createChart();
 ```
 
-O SDK mantém o token em memória e o renova automaticamente antes de expirar. Para restaurar a sessão após recarregar a página, o integrador deve salvar o token recebido em `onHoldTokenCreated`/`onHoldTokenUpdated` e passá-lo novamente por `holdToken` e `holdTokenExpiresAt`.
+Se quiser restaurar uma sessão em uma recarga normal da página, o integrador pode passar seu token salvo em `holdToken` e `holdTokenExpiresAt`. A recriação feita após expiração deve omitir esses dois valores.
+
+O SDK e o embed não persistem nem renovam a sessão existente. Se a validade for conhecida, o SDK emite `onHoldTokenExpired` ao expirar. Se não for conhecida, o evento é emitido quando a API rejeitar o token. O embed limpa a seleção. No callback, o integrador deve destruir a instância expirada e construir um `SeatingChart` novo, sem passar o token vencido. Ao iniciar sem token, o embed cria uma sessão nova; o integrador pode recebê-la em `onHoldTokenCreated` e decidir se quer persistir o token para recargas futuras.
+
+O integrador também pode chamar `chart.createHoldToken()` ou `chart.refreshHoldToken()` explicitamente para pedir um token à API. Essas chamadas nunca são feitas automaticamente pelo SDK.
 
 ---
 
@@ -142,7 +152,7 @@ const chart = new SeatingChart({
 // Quando o usuário clicar em "Reservar":
 async function reservar(label) {
   try {
-    await chart.ensureValidHoldToken();        // 1. garante token válido
+    await chart.ensureValidHoldToken();        // 1. valida token fornecido pelo integrador
     const result = await chart.holdByLabel(label); // 2. faz o hold
     console.log('Hold criado:', result);
   } catch (err) {
@@ -161,7 +171,7 @@ O SDK injeta esses headers em **todas** as requisições protegidas:
 |---|---|
 | `X-SeatHold-Event-Id` | `config.event` (ID numérico) |
 | `X-SeatHold-Public-Key` | `config.workspaceKey` |
-| `X-SeatHold-Session-Token` | token criado em `/api/session-tokens` |
+| `X-SeatHold-Session-Token` | token fornecido pelo integrador |
 
 Todas as requisições também enviam `credentials: 'include'` para suportar cookies CSRF em ambientes browser.
 
@@ -172,7 +182,7 @@ Todas as requisições também enviam `credentials: 'include'` para suportar coo
 | Status | Código | Causa | Solução |
 |---|---|---|---|
 | 4xx | — | `event` não é numérico | Usar o ID numérico do evento, não slug |
-| 401/403 | `invalid_or_expired_session_token` | Token expirou | Chamar `ensureValidHoldToken()` antes do hold — o SDK renova automaticamente |
+| 401/403 | `invalid_or_expired_session_token` | Token expirou ou é inválido | Tratar `onHoldTokenExpired`, destruir o chart e criar uma instância nova sem o token vencido |
 | 404 | — | Label errado no path | Confirmar que o label vem de `getInventory()`, não do objectId do builder |
 | 419 | — | Cookie CSRF ausente | SDK já envia `credentials: 'include'` desde a v0.1.17 |
 | 4xx | `workspace_key_required` | Header público ausente | Verificar que `workspaceKey` está correto |
@@ -203,23 +213,29 @@ O `categoryKey` em `pricing` deve ser exatamente a key da categoria definida no 
 
 ---
 
-## Captura do hold token do iframe
+## Eventos de ciclo de vida do token
 
-Se o próprio embed criar o token internamente (modo padrão sem `createHoldToken()` explícito):
+`onHoldTokenCreated` ocorre quando o embed inicia uma sessão para um chart criado sem token ou após uma chamada explícita a `createHoldToken()`. `onHoldTokenUpdated` ocorre após chamada explícita a `refreshHoldToken()`:
 
 ```js
 const chart = new SeatingChart({
   // ...
   onHoldTokenCreated(holdToken, expiresAt) {
-    // primeira sessão criada pelo iframe
+    // Token criado no início de um chart sem token, ou após createHoldToken().
     salvarNoBackend(holdToken, expiresAt);
   },
   onHoldTokenUpdated(holdToken, expiresAt) {
-    // sessão renovada pelo iframe
+    // Token retornado após uma chamada explícita a refreshHoldToken().
     salvarNoBackend(holdToken, expiresAt);
+  },
+  onHoldTokenExpired(holdToken, expiresAt) {
+    // O mapa foi limpo e aguarda um token novo do integrador.
+    avisarSessaoExpirada({ holdToken, expiresAt });
   },
 }).render();
 ```
+
+Após `onHoldTokenExpired`, descarte o chart e crie outro sem o token vencido. O embed inicia uma sessão nova para essa instância. Não chame `updateHoldToken()` para recuperar um chart expirado.
 
 ---
 
@@ -231,7 +247,7 @@ chart.destroy()                        // remove o iframe e listeners
 
 await chart.createHoldToken()          // cria o token usado pela sessão/hold
 await chart.refreshHoldToken()         // força renovação imediata
-await chart.ensureValidHoldToken()     // reusa ou renova se próximo de expirar
+await chart.ensureValidHoldToken()     // valida o token; não cria nem renova
 
 await chart.getBuilder()               // GET /api/render-map/builder
 await chart.getInventory()             // GET /api/render-map/inventory
@@ -241,7 +257,7 @@ await chart.releaseByLabel('A-1')      // POST /api/A-1/release
 chart.setSelectedObjects(['A-1', 'A-2']) // seleciona por labels públicos do mapa
 chart.holdCreated(token, expiresAt)    // notifica o iframe de um hold externo
 chart.releaseHold()                    // libera o hold atual no iframe
-chart.updateHoldToken(token, expiresAt) // atualiza token no iframe
+chart.updateHoldToken(token, expiresAt) // atualiza token enquanto a sessão atual está ativa
 chart.requestState()                   // solicita snapshot do estado atual
 chart.setPricing(rules)                // atualiza pricing em tempo real
 ```
@@ -259,7 +275,6 @@ type SeatingChartConfig = {
   environment?: 'production' | 'sandbox';
   holdToken?: string;
   holdTokenExpiresAt?: string | null;
-  holdTokenRefreshBufferMs?: number;    // padrão: 30000ms
   pricing?: PricingRule[];
   height?: number | string;             // padrão: 600px
   width?: number | string;              // padrão: 100%
@@ -273,6 +288,7 @@ type SeatingChartConfig = {
   onState?: (state: SessionState) => void;
   onHoldTokenCreated?: (holdToken: string, expiresAt: string) => void;
   onHoldTokenUpdated?: (holdToken: string | null, expiresAt: string | null) => void;
+  onHoldTokenExpired?: (holdToken: string | null, expiresAt: string | null) => void;
   onError?: (action: string, message: string) => void;
 };
 

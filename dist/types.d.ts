@@ -64,6 +64,10 @@ export type IncomingMessage = {
     holdToken: string;
     expiresAt?: string | null;
 } | {
+    type: 'reserva-aqui:hold_token_expired';
+    holdToken: string | null;
+    expiresAt: string | null;
+} | {
     type: 'reserva-aqui:request_state';
 } | {
     type: 'reserva-aqui:set_pricing';
@@ -115,6 +119,10 @@ export type OutgoingMessage = {
     holdToken: string | null;
     expiresAt: string | null;
 } | {
+    type: 'reserva-aqui:hold_token_expired';
+    holdToken: string | null;
+    expiresAt: string | null;
+} | {
     type: 'reserva-aqui:error';
     action: string;
     message: string;
@@ -132,10 +140,8 @@ export type SeatingChartConfig = {
     environment?: ReservaAquiEnvironment;
     /** Optional hold token supplied by the integrator */
     holdToken?: string;
-    /** Optional hold-token expiration for SDK-managed refresh */
+    /** Expiration of the integrator-provided hold token, when known */
     holdTokenExpiresAt?: string | null;
-    /** Milliseconds before expiration when the SDK should recreate the hold token */
-    holdTokenRefreshBufferMs?: number;
     /** Multiprice rules: define ticket types per category key */
     pricing?: PricingRule[];
     /** iframe height (default: 600px) */
@@ -156,5 +162,7 @@ export type SeatingChartConfig = {
     onState?: (state: SessionState) => void;
     onHoldTokenCreated?: (holdToken: string, expiresAt: string) => void;
     onHoldTokenUpdated?: (holdToken: string | null, expiresAt: string | null) => void;
+    /** Emitted once when the current token expires; destroy this chart and create a new instance without the expired token. */
+    onHoldTokenExpired?: (holdToken: string | null, expiresAt: string | null) => void;
     onError?: (action: string, message: string) => void;
 };
