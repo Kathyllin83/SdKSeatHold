@@ -48,7 +48,7 @@ const chart = new SeatingChart({
     console.log('Mapa pronto', eventId, objects);
   },
 
-  // items: [{ label: 'C-14', categoryKey: '1', categoryLabel: 'Fila C' }]
+  // items: [{ label: 'C-14', categoryKey: '1', categoryLabel: 'Fila C', ticketType: { id: 'meia', label: 'Meia', price: 60, currency: 'BRL' } }]
   onSelectionChanged(seatIds, items) {
     console.log('Seleção atual:', items);
   },
@@ -114,7 +114,7 @@ const chart = new SeatingChart({
   // ...
   onHoldCreated(holdId, holdToken, expiresAt, seatIds, items) {
     // holdId === holdToken === sessionToken (após o refactor de session-token)
-    // items: [{ label, categoryKey, categoryLabel }] — o label é único no mapa
+    // items também trazem ticketType quando multipricing está ativo
     fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -292,6 +292,7 @@ type MapObject = {
   label: string;              // definido no Builder, único no mapa
   categoryKey: string | null; // chave da categoria definida no Builder
   categoryLabel: string | null;
+  ticketType?: TicketType | null; // tipo de ingresso escolhido para este lugar
 };
 
 type PricingRule = {

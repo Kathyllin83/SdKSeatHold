@@ -54,6 +54,8 @@ export type MapObject = {
   categoryKey: string | null;
   /** Label of the object's category, defined in the Builder */
   categoryLabel: string | null;
+  /** Ticket type selected for this object, when multipricing is active. */
+  ticketType?: TicketType | null;
 };
 
 export type SessionState = {
