@@ -6,12 +6,9 @@ import type {
   ReservaAquiApiError,
   SeatingChartConfig,
   SectionSummary,
-  HoldTokenResponse,
 } from './types';
 
 export const RESERVA_AQUI_BASE_URL = 'https://engine.reservaqui.io';
-
-type SessionTokenApiResponse = { session_token: string; expires_at: string };
 
 export class SeatingChart {
   private readonly config: SeatingChartConfig;
@@ -106,45 +103,6 @@ export class SeatingChart {
 
   setPricing(pricing: PricingRule[]): void {
     this.send({ type: 'reserva-aqui:set_pricing', pricing });
-  }
-
-  async createHoldToken(): Promise<HoldTokenResponse> {
-    return this.requestHoldToken('created');
-  }
-
-  async refreshHoldToken(): Promise<HoldTokenResponse> {
-    return this.requestHoldToken('updated');
-  }
-
-  private async requestHoldToken(trigger: 'created' | 'updated'): Promise<HoldTokenResponse> {
-    if (this.sessionExpired) {
-      throw this.createApiError('createHoldToken', 401, {
-        code: 'invalid_or_expired_session_token',
-        message: 'The chart token expired. Destroy this chart and create a new SeatingChart instance.',
-      });
-    }
-    const response = await fetch(`${this.getApiBaseUrl()}/api/session-tokens`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: this.buildHeaders(false, undefined, true),
-    });
-    const payload = await this.parseJson<SessionTokenApiResponse>(response);
-    if (!response.ok) {
-      throw this.createApiError('createHoldToken', response.status, payload);
-    }
-
-    const holdTokenResponse = { holdToken: payload.session_token, expiresAt: payload.expires_at };
-    this.holdToken = holdTokenResponse.holdToken;
-    this.holdTokenExpiresAt = holdTokenResponse.expiresAt;
-    if (this.iframe) {
-      this.syncIframeSession(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
-    }
-    if (trigger === 'created') {
-      this.config.onHoldTokenCreated?.(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
-    } else {
-      this.config.onHoldTokenUpdated?.(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
-    }
-    return holdTokenResponse;
   }
 
   async ensureValidHoldToken(): Promise<{ holdToken: string; expiresAt: string | null }> {
@@ -385,10 +343,6 @@ export class SeatingChart {
       this.send({ type: 'reserva-aqui:hold_token_expired', holdToken, expiresAt });
     }
     this.config.onHoldTokenExpired?.(holdToken, expiresAt);
-  }
-
-  private syncIframeSession(holdToken: string, expiresAt: string): void {
-    this.send({ type: 'reserva-aqui:update_session', holdToken, expiresAt });
   }
 
   private resolveSize(value: number | string | undefined, fallback: string): string {

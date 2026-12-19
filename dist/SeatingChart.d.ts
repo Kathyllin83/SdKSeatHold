@@ -1,4 +1,4 @@
-import type { InventoryStatusResponse, PricingRule, SeatingChartConfig, HoldTokenResponse } from './types';
+import type { InventoryStatusResponse, PricingRule, SeatingChartConfig } from './types';
 export declare const RESERVA_AQUI_BASE_URL = "https://engine.reservaqui.io";
 export declare class SeatingChart {
     private readonly config;
@@ -18,9 +18,6 @@ export declare class SeatingChart {
     updateHoldToken(holdToken: string, expiresAt?: string | null): void;
     requestState(): void;
     setPricing(pricing: PricingRule[]): void;
-    createHoldToken(): Promise<HoldTokenResponse>;
-    refreshHoldToken(): Promise<HoldTokenResponse>;
-    private requestHoldToken;
     ensureValidHoldToken(): Promise<{
         holdToken: string;
         expiresAt: string | null;
@@ -41,6 +38,5 @@ export declare class SeatingChart {
     private createApiError;
     private isHoldTokenExpired;
     private notifySessionExpired;
-    private syncIframeSession;
     private resolveSize;
 }

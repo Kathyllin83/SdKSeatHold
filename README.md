@@ -94,8 +94,6 @@ Se quiser restaurar uma sessão em uma recarga normal da página, o integrador p
 
 O SDK e o embed não persistem nem renovam a sessão existente. Se a validade for conhecida, o SDK emite `onHoldTokenExpired` ao expirar. Se não for conhecida, o evento é emitido quando a API rejeitar o token. O embed limpa a seleção e mostra ao cliente que deve atualizar a página. No callback, o integrador deve apagar o token expirado da sessão persistida. Assim, ao atualizar a página, o mapa inicia sem o token antigo e o embed cria uma sessão nova. Se o token vencido continuar salvo e for repassado, a sessão expirará novamente.
 
-O integrador também pode chamar `chart.createHoldToken()` ou `chart.refreshHoldToken()` explicitamente para pedir um token à API. Essas chamadas nunca são feitas automaticamente pelo SDK.
-
 ---
 
 ### Passo 3 — Fazer hold por label
@@ -222,21 +220,21 @@ O `categoryKey` em `pricing` deve ser exatamente a key da categoria definida no 
 
 ## Eventos de ciclo de vida do token
 
-`onHoldTokenCreated` ocorre quando o embed inicia uma sessão para um chart criado sem token ou após uma chamada explícita a `createHoldToken()`. `onHoldTokenUpdated` ocorre após chamada explícita a `refreshHoldToken()`:
+`onHoldTokenCreated` ocorre quando o embed inicia uma sessão para um chart criado sem token. `onHoldTokenUpdated` ocorre quando o integrador passa um token com `updateHoldToken()` e o embed confirma a atualização:
 
 ```js
 const chart = new SeatingChart({
   // ...
   onHoldTokenCreated(holdToken, expiresAt) {
-    // Token criado no início de um chart sem token, ou após createHoldToken().
+    // Token criado pelo embed no início de um chart sem token.
     salvarNoBackend(holdToken, expiresAt);
   },
   onHoldTokenUpdated(holdToken, expiresAt) {
-    // Token retornado após uma chamada explícita a refreshHoldToken().
+    // Token confirmado pelo embed após updateHoldToken().
     salvarNoBackend(holdToken, expiresAt);
   },
   onHoldTokenExpired(holdToken, expiresAt) {
-    // O mapa foi limpo e aguarda um token novo do integrador.
+    // O mapa foi limpo. Remova o token persistido para a página poder iniciar uma sessão nova.
     avisarSessaoExpirada({ holdToken, expiresAt });
   },
 }).render();
@@ -252,9 +250,8 @@ Após `onHoldTokenExpired`, descarte o chart e crie outro sem o token vencido. O
 chart.render()                         // monta o iframe
 chart.destroy()                        // remove o iframe e listeners
 
-await chart.createHoldToken()          // cria o token usado pela sessão/hold
-await chart.refreshHoldToken()         // força renovação imediata
 await chart.ensureValidHoldToken()     // valida o token; não cria nem renova
+chart.updateHoldToken(token, expiresAt) // sincroniza token fornecido pelo integrador
 
 await chart.getBuilder()               // GET /api/render-map/builder
 await chart.getInventory()             // GET /api/render-map/inventory
@@ -343,8 +340,4 @@ type InventoryStatusResponse = {
   created?: boolean;
 };
 
-type HoldTokenResponse = {
-  holdToken: string;
-  expiresAt: string;
-};
 ```

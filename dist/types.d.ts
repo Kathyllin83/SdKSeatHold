@@ -6,10 +6,6 @@ export type TicketType = {
     currency?: string | null;
 };
 export type ReservaAquiEnvironment = 'production' | 'sandbox';
-export type HoldTokenResponse = {
-    holdToken: string;
-    expiresAt: string;
-};
 export type InventoryStatusResponse = {
     label: string;
     status: 'available' | 'held' | string;
