@@ -161,6 +161,3 @@ Erro rejeitado pelas Promises e por `ensureValidHoldToken()`:
 - `code?: string` — código quando o JSON recebido contém um campo `code`.
 - `payload?: unknown` — dados adicionais da falha, quando disponíveis.
 
-## Compatibilidade
-
-`SeatingChart` e `SeatingChartConfig` continuam exportados como aliases de compatibilidade. Para novas integrações, use `ReservaAqui` e `ReservaAquiConfig`.
