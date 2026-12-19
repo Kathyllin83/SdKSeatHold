@@ -1,5 +1,5 @@
 const a = "https://engine.reservaqui.io";
-class x {
+class q {
   constructor(e) {
     this.iframe = null, this.messageHandler = null, this.iframeOrigin = "", this.categories = [], this.holdTokenRefreshTimer = null, this.config = e, this.holdToken = e.holdToken ?? null, this.holdTokenExpiresAt = e.holdTokenExpiresAt ?? null;
   }
@@ -93,7 +93,7 @@ class x {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, t, i, o, r, n, h, l, d, c, u, f, k, g, p, T, m, y, v, H, w, A, b;
+    var s, t, i, o, r, n, h, l, d, c, u, f, k, g, p, T, m, y, v, H, A, w, b;
     switch (e.type) {
       case "reserva-aqui:ready":
         this.categories = e.categories ?? [], this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (t = (s = this.config).onReady) == null || t.call(s, e.eventId, e.objects ?? []);
@@ -132,10 +132,10 @@ class x {
         this.holdToken = e.holdToken, this.holdTokenExpiresAt = e.expiresAt, this.scheduleHoldTokenRefresh(), (v = (y = this.config).onHoldTokenCreated) == null || v.call(y, e.holdToken, e.expiresAt);
         break;
       case "reserva-aqui:session_updated":
-        this.holdToken = e.holdToken, this.holdTokenExpiresAt = e.expiresAt ?? null, this.scheduleHoldTokenRefresh(), (w = (H = this.config).onHoldTokenUpdated) == null || w.call(H, e.holdToken, e.expiresAt);
+        this.holdToken = e.holdToken, this.holdTokenExpiresAt = e.expiresAt ?? null, this.scheduleHoldTokenRefresh(), (A = (H = this.config).onHoldTokenUpdated) == null || A.call(H, e.holdToken, e.expiresAt);
         break;
       case "reserva-aqui:error":
-        (b = (A = this.config).onError) == null || b.call(A, e.action, e.message);
+        (b = (w = this.config).onError) == null || b.call(w, e.action, e.message);
         break;
     }
   }
@@ -144,6 +144,7 @@ class x {
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
       ...this.holdToken ? { session_token: this.holdToken } : {},
+      ...this.holdTokenExpiresAt ? { session_expires_at: this.holdTokenExpiresAt } : {},
       simplified: String(this.config.simplified ?? !1),
       // Asks the embed to talk with the `reserva-aqui:` message prefix.
       protocol: "reserva-aqui"
@@ -224,5 +225,5 @@ class x {
 }
 export {
   a as RESERVA_AQUI_BASE_URL,
-  x as SeatingChart
+  q as SeatingChart
 };

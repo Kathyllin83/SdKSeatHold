@@ -264,6 +264,7 @@ export class SeatingChart {
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
       ...(this.holdToken ? { session_token: this.holdToken } : {}),
+      ...(this.holdTokenExpiresAt ? { session_expires_at: this.holdTokenExpiresAt } : {}),
       simplified: String(this.config.simplified ?? false),
       // Asks the embed to talk with the `reserva-aqui:` message prefix.
       protocol: 'reserva-aqui',
