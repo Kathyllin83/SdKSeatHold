@@ -14,7 +14,7 @@ export type InventoryStatusResponse = {
   created?: boolean;
 };
 
-export type ReservaAquiApiErrorCode =
+export type ReservaAquiErrorCode =
   | 'workspace_key_required'
   | 'invalid_workspace_key'
   | 'session_token_required'
@@ -22,11 +22,17 @@ export type ReservaAquiApiErrorCode =
   | 'session_token_event_mismatch'
   | 'session_token_workspace_mismatch';
 
-export type ReservaAquiApiError = Error & {
-  code?: ReservaAquiApiErrorCode | string;
+export type ReservaAquiError = Error & {
+  code?: ReservaAquiErrorCode | string;
   status?: number;
   payload?: unknown;
 };
+
+/** @deprecated Use ReservaAquiErrorCode instead. */
+export type ReservaAquiApiErrorCode = ReservaAquiErrorCode;
+
+/** @deprecated Use ReservaAquiError instead. */
+export type ReservaAquiApiError = ReservaAquiError;
 
 export type PricingRule = {
   /** Category key as exposed by the embed payload (`sections[].key` / `categories[].category_key`) */

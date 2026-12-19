@@ -197,7 +197,7 @@ class H {
   }
   createApiError(e, s, i) {
     var n, h;
-    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, r = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, o = new Error(r ?? `ReservaAqui API request failed for ${e}`);
+    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, r = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, o = new Error(r ?? `ReservaAqui request failed for ${e}`);
     return o.code = t, o.status = s, o.payload = i, (h = (n = this.config).onError) == null || h.call(n, e, o.message), t === "invalid_or_expired_session_token" && this.notifySessionExpired(this.holdToken, this.holdTokenExpiresAt, !0), o;
   }
   isHoldTokenExpired() {

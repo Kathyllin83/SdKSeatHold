@@ -3,7 +3,7 @@ import type {
   InventoryStatusResponse,
   OutgoingMessage,
   PricingRule,
-  ReservaAquiApiError,
+  ReservaAquiError,
   ReservaAquiConfig,
   SectionSummary,
 } from './types';
@@ -310,10 +310,10 @@ export class ReservaAqui {
     }
   }
 
-  private createApiError(action: string, status: number, payload: unknown): ReservaAquiApiError {
+  private createApiError(action: string, status: number, payload: unknown): ReservaAquiError {
     const payloadCode = typeof payload === 'object' && payload !== null && 'code' in payload ? String(payload.code) : undefined;
     const payloadMessage = typeof payload === 'object' && payload !== null && 'message' in payload ? String(payload.message) : undefined;
-    const error = new Error(payloadMessage ?? `ReservaAqui API request failed for ${action}`) as ReservaAquiApiError;
+    const error = new Error(payloadMessage ?? `ReservaAqui request failed for ${action}`) as ReservaAquiError;
     error.code = payloadCode;
     error.status = status;
     error.payload = payload;

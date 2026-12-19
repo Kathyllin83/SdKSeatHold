@@ -11,6 +11,8 @@ export type {
   OutgoingMessage,
   ReservaAquiEnvironment,
   InventoryStatusResponse,
+  ReservaAquiError,
+  ReservaAquiErrorCode,
   ReservaAquiApiError,
   ReservaAquiApiErrorCode,
 } from './types';

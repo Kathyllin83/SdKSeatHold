@@ -67,7 +67,7 @@ Define os tipos de ingresso disponíveis para cada categoria usando `pricing: Pr
 
 ### `ensureValidHoldToken()`
 
-Verifica se o hold token atual pode ser usado. Retorna uma `Promise` com o token em `holdToken` e sua validade em `expiresAt`; rejeita com `ReservaAquiApiError` se o token estiver ausente ou vencido.
+Verifica se o hold token atual pode ser usado. Retorna uma `Promise` com o token em `holdToken` e sua validade em `expiresAt`; rejeita com `ReservaAquiError` se o token estiver ausente ou vencido.
 
 ### `getBuilder()`
 
@@ -85,7 +85,7 @@ Solicita um hold para o objeto identificado por `label: string`, sua label públ
 
 Solicita a liberação do objeto identificado por `label: string`, sua label pública. Retorna uma `Promise` com `label` e `status`, que informa o novo estado.
 
-Métodos que retornam `Promise` podem rejeitar com `ReservaAquiApiError`; nesses casos, `onError(action, message)` também é chamado.
+Métodos que retornam `Promise` podem rejeitar com `ReservaAquiError`; nesses casos, `onError(action, message)` também é chamado.
 
 ## Configuração: `ReservaAquiConfig`
 
@@ -152,7 +152,7 @@ Cada `TicketType` exige `id: string` e `label: string`. Os campos opcionais são
 - `status: string` — `held` na criação do hold e `free` no release.
 - `created?: boolean` — presente na resposta de `holdByLabel()`; indica se o hold foi criado por esta chamada.
 
-### `ReservaAquiApiError`
+### `ReservaAquiError`
 
 Erro rejeitado pelas Promises e por `ensureValidHoldToken()`:
 
