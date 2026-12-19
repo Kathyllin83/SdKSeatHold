@@ -52,130 +52,38 @@ const chart = new SeatingChart({
 
 `PUBLIC_KEY` e `EVENT_ID` são valores da sua integração. O elemento com o ID `seat-map` deve existir antes de chamar `render()`. O mapa cria sua própria sessão ao iniciar sem `holdToken`.
 
-### 2. Guarde e reutilize a sessão do comprador
+### 2. Sessão do comprador: hold token
 
-O hold token (também chamado de session token pela API) identifica os holds de um comprador. O embed cria o token ao iniciar a primeira sessão e o SDK o entrega a `onHoldTokenCreated`. O SDK não gera, persiste, renova nem troca esse token automaticamente. Para retomar o mesmo carrinho, o integrador guarda token e expiração e os envia na configuração da próxima instância.
+O hold token (chamado de session token pela API) identifica a sessão e os lugares mantidos por ela. A opção `holdToken` é opcional:
 
-Este exemplo guarda a sessão na aba atual. `CART_ID` deve identificar o carrinho, para compradores diferentes não compartilharem o mesmo token:
+- Na primeira abertura, omita `holdToken`. O mapa cria a sessão e entrega o token e a validade pelo callback opcional `onHoldTokenCreated`.
+- Para continuar a mesma sessão depois de recriar o mapa, passe o token recebido em `holdToken` e sua validade em `holdTokenExpiresAt`.
+- Se o token expirar, `onHoldTokenExpired` avisa. Descarte esse valor; para iniciar uma sessão nova, crie o mapa sem o token vencido.
 
-```js
-const storageKey = `reservaqui:session:${EVENT_ID}:${CART_ID}`;
-const saved = sessionStorage.getItem(storageKey);
-const session = saved ? JSON.parse(saved) : null;
+O SDK não persiste nem renova o token. Se a integração precisar reutilizar a sessão depois que a instância terminar, ela deve guardar o valor recebido e fornecê-lo novamente. O endpoint `/session-tokens` não precisa ser chamado pelo backend no fluxo padrão do SDK.
 
-let chart;
-let activeHoldToken = session?.holdToken ?? null;
-let heldItems = [];
+### 3. Seleção e holds
 
-chart = new SeatingChart({
-  divId: 'seat-map',
-  workspaceKey: PUBLIC_KEY,
-  event: EVENT_ID,
-  ...(session ? {
-    holdToken: session.holdToken,
-    holdTokenExpiresAt: session.expiresAt,
-  } : {}),
+No uso normal, o próprio mapa cria holds quando a pessoa seleciona lugares e libera os que ela remove. Não chame `holdByLabel()` em paralelo com essa seleção.
 
-  onHoldTokenCreated(holdToken, expiresAt) {
-    activeHoldToken = holdToken;
-    sessionStorage.setItem(storageKey, JSON.stringify({ holdToken, expiresAt }));
-  },
+- `onSelectionChanged(items)` informa a seleção visual. Ela não confirma que o hold terminou.
+- `onHoldCreated(holdToken, expiresAt, items)` informa que os holds foram processados. `items` é a seleção mantida e inclui as labels públicas dos lugares.
+- `onHoldReleased(items)` informa os lugares que foram liberados.
+- `onReady(eventId, objects)` informa os objetos disponíveis. Use `object.label` nas operações de API. `getInventory()` retorna dados de disponibilidade e não uma lista `items`.
 
-  onReady() {
-    chart.requestState();
-  },
+### 4. Confirmação da venda
 
-  onState(state) {
-    activeHoldToken = state.holdToken ?? activeHoldToken;
-    heldItems = state.selectedItems;
-    updateCart(heldItems); // conecte esta função ao carrinho da sua aplicação
-  },
+Depois da aprovação da compra, seu backend confirma as labels mantidas por `POST /api/book`, usando a private key e o mesmo hold token no header `X-Reservaqui-Session-Token`. A resposta `204 No Content` confirma a reserva; `409` indica que algum lugar não pode ser confirmado. A private key deve ficar somente no backend. Consulte [Operações privadas na API](https://engine.reservaqui.io/docs#api-admin) para headers, body, respostas e erros.
 
-  onSelectionChanged(items) {
-    showSelectionPreview(items); // mudança visual; ainda não confirma o hold
-  },
+Se a pessoa sair sem concluir, os holds expiram com a sessão e são liberados automaticamente. Não é necessário chamar release ao sair da página.
 
-  onHoldCreated(holdToken, expiresAt, items) {
-    activeHoldToken = holdToken;
-    heldItems = items; // seleção que ficou mantida depois da atualização dos holds
-    sessionStorage.setItem(storageKey, JSON.stringify({ holdToken, expiresAt }));
-    updateCart(heldItems);
-  },
+### 5. Métodos que fazem chamadas diretas
 
-  onHoldReleased(items) {
-    const releasedLabels = new Set(items.map((item) => item.label));
-    heldItems = heldItems.filter((item) => !releasedLabels.has(item.label));
-    updateCart(heldItems);
-  },
+`getBuilder()`, `getInventory()`, `holdByLabel()` e `releaseByLabel()` retornam Promise. Aguarde o callback `onHoldTokenCreated` na primeira abertura antes de usá-los; se a instância recebeu `holdToken`, ela já conhece o token. A seleção normal do mapa já cria os holds. Use os métodos diretos de hold e release somente quando a integração não usar a seleção visual.
 
-  onHoldTokenExpired() {
-    activeHoldToken = null;
-    heldItems = [];
-    sessionStorage.removeItem(storageKey);
-    updateCart(heldItems);
-  },
+Quando uma Promise falha, o SDK a rejeita com `ReservaAquiApiError`, contendo `message`, `status` HTTP e `payload` com o corpo recebido. O código estável da API fica em `payload.error`. `onError(action, message)` também é chamado, mas não contém status nem corpo; use-o para registro geral e trate os detalhes pela Promise.
 
-  onError(action, message) {
-    console.error('Reserva Aqui:', action, message);
-  },
-}).render();
-```
-
-`updateCart` e `showSelectionPreview` são funções da sua interface. Ao retomar um token salvo, `onReady` seguido de `requestState()` devolve a seleção que já estava em hold. Se não passar token na criação de outra instância, o embed abre uma sessão nova e não retoma os holds anteriores.
-
-Para manter o carrinho só na mesma aba, `sessionStorage` sobrevive a recargas. Se precisar recuperar o carrinho em outra aba, navegador ou dispositivo, seu backend pode guardar o token recebido no callback e devolvê-lo ao mesmo carrinho. É o mapa que emite o token; seu sistema o guarda e o fornece de volta.
-
-Quando `onHoldTokenExpired` ocorrer, apague o token persistido. Para iniciar uma sessão nova sem recarregar a página, chame `destroy()` e crie outra instância omitindo `holdToken` e `holdTokenExpiresAt`. O SDK não renova a sessão.
-
-### 3. Deixe o mapa gerenciar a seleção normal
-
-Ao selecionar lugares no mapa, o embed cria os holds automaticamente. Ao retirar lugares da seleção, ele os libera. Não chame `holdByLabel()` em paralelo com essa seleção: isso cria um segundo fluxo de hold para o mesmo lugar.
-
-- `onSelectionChanged(items)` informa a seleção visual enquanto o mapa processa a operação.
-- `onHoldCreated(holdToken, expiresAt, items)` informa que a atualização dos holds terminou. `items` é a seleção que ficou mantida; cada item tem `label`, `categoryKey` e `categoryLabel`.
-- `onHoldReleased(items)` informa quais objetos foram liberados para removê-los do carrinho.
-- `onReady(eventId, objects)` fornece os objetos disponíveis. Use `object.label` como label pública da API; `getInventory()` não retorna uma propriedade `items`.
-
-### 4. Confirme a compra no seu backend
-
-Depois que o pagamento for aprovado, envie as labels mantidas e o hold token para uma rota do seu backend. Seu backend chama `POST https://engine.reservaqui.io/api/book` com Event ID, Public key, Private key, Session token no header `X-Reservaqui-Session-Token` e JSON `{ "labels": ["C-14", "C-15"] }`. A resposta `204 No Content` confirma a reserva. A private key fica somente no backend. Veja a chamada completa em [Operações privadas na API](https://engine.reservaqui.io/docs#api-admin).
-
-Se a API responder `409`, algum lugar não pode mais ser confirmado. Não marque a reserva como concluída; atualize o carrinho para o comprador escolher novamente.
-
-Quando o comprador sair sem concluir, não precisa chamar release: os holds expiram com a sessão e são liberados automaticamente. Use uma chamada de release apenas se seu fluxo precisar devolver os lugares antes do vencimento.
-
-### 5. Trate falhas das chamadas diretas
-
-`getBuilder()`, `getInventory()`, `holdByLabel()` e `releaseByLabel()` rejeitam a Promise em caso de falha e também chamam `onError(action, message)`. O objeto rejeitado expõe `message`, `status` HTTP e `payload`, que contém o JSON da API. No corpo de erro da API, o código estável está em `payload.error`; `error.code` pode não estar definido para erros HTTP.
-
-```js
-try {
-  await chart.getInventory();
-} catch (error) {
-  const domainCode = error.payload?.error ?? error.code;
-
-  if (error.status === 401 && domainCode === 'invalid_or_expired_session_token') {
-    sessionStorage.removeItem(storageKey);
-    // Avise o comprador. Crie uma instância nova sem o token antigo para nova sessão.
-  } else if (error.status === 409) {
-    // O lugar está indisponível; atualize o carrinho e peça outra escolha.
-  } else {
-    console.error(error.message);
-  }
-}
-```
-
-`onError` recebe somente `action` e `message`; use-o para registrar falhas do mapa. Nas chamadas diretas, use `try/catch` para acessar status e payload e para tomar decisões, evitando tratar a mesma falha duas vezes.
-
-### Usar chamadas diretas de hold/release
-
-`chart.holdByLabel(label)` e `chart.releaseByLabel(label)` chamam a API fora da seleção visual do mapa. Use-os somente num fluxo próprio que não use a seleção interativa do embed. Aguarde `onHoldTokenCreated` na primeira abertura ou inicie com token salvo antes de chamar esses métodos. A label vem de `MapObject.label`, recebida por `onReady`, `onSelectionChanged` ou `onHoldCreated` — não use `objectId` do Builder. Estes métodos usam as rotas sem janela de horário e não atualizam o mapa visualmente.
-
-`getInventory()` retorna dados de disponibilidade, por exemplo `unavailable_labels` e `held_by_session_labels`; não retorna `items[n].label`.
-
-> **Eventos TIMED:** `SeatingChart` não expõe `starts_at`. Não use o SDK para carregar uma janela ou criar holds de evento TIMED. A API tem rotas `/timed` que exigem `starts_at` em UTC; uma integração própria precisa enviar esse valor.
-
----
+> **Eventos TIMED:** `SeatingChart` não recebe `starts_at`. Ele não pode carregar ou criar holds para a janela de um evento TIMED. Para esse caso, use uma integração própria com as rotas `/timed` da API e envie `starts_at` em UTC.
 ## Multiprice (opcional)
 
 ```js
@@ -200,126 +108,57 @@ O `categoryKey` em `pricing` deve ser exatamente a key da categoria definida no 
 
 ---
 
-## Eventos de ciclo de vida do token
+## Referência de métodos
 
-`onHoldTokenCreated` ocorre quando o embed inicia uma sessão para um chart criado sem token. `onHoldTokenUpdated` ocorre quando o integrador passa um token com `updateHoldToken()` e o embed confirma a atualização:
+Todos os métodos abaixo pertencem à instância criada com `new SeatingChart(config)`. Callbacks e propriedades opcionais não precisam ser informados se a integração não os utilizar.
 
-```js
-const chart = new SeatingChart({
-  // ...
-  onHoldTokenCreated(holdToken, expiresAt) {
-    // Token criado pelo embed no início de um chart sem token.
-    salvarNoBackend(holdToken, expiresAt);
-  },
-  onHoldTokenUpdated(holdToken, expiresAt) {
-    // Token confirmado pelo embed após updateHoldToken().
-    salvarNoBackend(holdToken, expiresAt);
-  },
-  onHoldTokenExpired(holdToken, expiresAt) {
-    // O mapa foi limpo. Remova o token persistido para a página poder iniciar uma sessão nova.
-    avisarSessaoExpirada({ holdToken, expiresAt });
-  },
-}).render();
-```
+| Método | O que passar | O que faz | Retorno e observações |
+|---|---|---|---|
+| `render()` | Nenhum parâmetro. | Insere o iframe no elemento informado por `divId` e inicia a comunicação com o mapa. | Retorna a própria instância. Lança `Error` se o elemento não existir na página. |
+| `destroy()` | Nenhum parâmetro. | Remove o iframe e o listener de mensagens. | Não retorna valor nem encerra a sessão ou libera holds. |
+| `setSelectedObjects(labels)` | `labels`: lista de labels públicas, como `['A-1', 'A-2']`. | Pede ao mapa que selecione os lugares; o embed processa os holds da seleção. | Não retorna valor. A conclusão é comunicada pelos callbacks. |
+| `holdCreated(holdToken, expiresAt)` | Token da sessão e expiração ISO 8601 ou `null`. | Informa ao mapa que um hold foi criado por fora do SDK. Não cria o hold na API. | Não retorna valor. Não combine com a seleção normal do mapa para o mesmo lugar. |
+| `releaseHold()` | Nenhum parâmetro. | Pede ao mapa que libere a seleção atual antes do vencimento. | Não retorna valor. Sair da página não exige esta chamada. |
+| `updateHoldToken(holdToken, expiresAt?)` | Novo token e expiração ISO 8601, `null` ou omitida. | Atualiza o token na instância atual e sincroniza com o mapa. Não gera nem renova token. | Não retorna valor. Se trocar o token sem passar expiração, a anterior é removida. Se a instância expirou, chama `onError` e não atualiza. |
+| `requestState()` | Nenhum parâmetro. | Solicita ao mapa a seleção e a sessão atuais. | Não retorna o estado diretamente; ele chega no callback `onState`. Chame após `onReady`. |
+| `setPricing(rules)` | Lista de regras com `categoryKey` e `ticketTypes`. | Envia ou atualiza os preços por categoria. A chave deve ser igual à do Builder. | Não retorna valor. |
+| `ensureValidHoldToken()` | Nenhum parâmetro. | Confere se existe token na instância e se a validade informada já passou. Não gera, busca ou renova token. | Promise com `{ holdToken, expiresAt }`. Rejeita se o token estiver ausente ou vencido. |
+| `getBuilder<T>()` | Nenhum parâmetro. | Busca os dados publicados do mapa. | Promise com `{ builder: ... }`. Exige token na instância. |
+| `getInventory<T>()` | Nenhum parâmetro. | Busca a disponibilidade da sessão. | Promise com `unavailable_labels`, `held_by_session_labels` e outros campos de disponibilidade. Não retorna uma lista `items` e não aceita `starts_at`. |
+| `holdByLabel(label)` | `label`: label pública do lugar, igual a `MapObject.label`. | Cria um hold pela API, sem alterar a seleção visual do mapa. | Promise com `label`, `status` e `created` quando aplicável. Use fora da seleção interativa; não suporta evento TIMED. |
+| `releaseByLabel(label)` | `label`: label pública do lugar, igual a `MapObject.label`. | Libera pela API, sem alterar a seleção visual do mapa. | Promise com `label` e `status`. Use fora da seleção interativa; não suporta evento TIMED. |
 
-Após `onHoldTokenExpired`, descarte o chart e crie outro sem o token vencido. O embed inicia uma sessão nova para essa instância. Não chame `updateHoldToken()` para recuperar um chart expirado.
+As chamadas que retornam Promise rejeitam com um erro que expõe `message`, `status` HTTP e `payload` com o corpo recebido. O código estável da API fica em `payload.error`. `onError(action, message)` também é chamado, mas recebe somente ação e mensagem.
 
----
+## Configuração e callbacks
 
-## Referência rápida de métodos
+| Configuração | Obrigatória? | Tipo e função |
+|---|---|---|
+| `divId` | Sim | `string`: ID do elemento HTML onde o iframe será inserido. |
+| `workspaceKey` | Sim | `string`: Public key em Dashboard > Configurações > Chaves de integração. |
+| `event` | Sim | `string`: ID numérico do evento. |
+| `holdToken` | Não | `string`: token recebido anteriormente em `onHoldTokenCreated`; omita para iniciar uma sessão nova. |
+| `holdTokenExpiresAt` | Não | `string` ISO 8601 ou `null`: validade do token fornecido. |
+| `simplified` | Não | `boolean`, padrão `false`: apresentação simplificada do mapa. |
+| `pricing` | Não | `PricingRule[]`: tipos de ingresso associados às chaves de categoria. |
+| `height`, `width` | Não | `number` ou `string`; padrões `600px` e `100%`. Números são interpretados como pixels. |
+| `environment` | — | O tipo existe, mas não altera o host nesta versão do SDK. |
 
-```js
-chart.render()                          // monta o iframe
-chart.destroy()                        // remove o iframe e listeners
+Todos os callbacks são opcionais e são configurados junto com as opções acima.
 
-await chart.ensureValidHoldToken()     // valida o token; não cria nem renova
-chart.updateHoldToken(token, expiresAt) // sincroniza token fornecido pelo integrador
+| Callback | Dados recebidos e quando ocorre |
+|---|---|
+| `onReady(eventId, objects)` | ID do evento e objetos disponíveis quando o mapa termina de carregar. |
+| `onSelectionChanged(items)` | Seleção visual atual. Não confirma que o hold terminou. |
+| `onObjectClicked(objectType, object)` | Tipo do objeto clicado e seus dados `MapObject`. |
+| `onCategoryChanged(categoryKey, categoryLabel)` | Categoria selecionada; ambos são `null` quando não há categoria ativa. |
+| `onViewChanged(zoom, position)` | Nível de zoom e posição `{ x, y }` do mapa. |
+| `onHoldCreated(holdToken, expiresAt, items)` | Token, expiração e seleção que ficou mantida depois do processamento do hold. |
+| `onHoldReleased(items)` | Objetos que acabaram de ser liberados. |
+| `onState(state)` | Retrato devolvido depois de `requestState()`: `eventId`, `selectedItems`, `holdToken` e `expiresAt`. |
+| `onHoldTokenCreated(holdToken, expiresAt)` | Token e validade criados pelo embed quando a instância começa sem token. |
+| `onHoldTokenUpdated(holdToken, expiresAt)` | Confirmação de uma alteração feita via `updateHoldToken()`. |
+| `onHoldTokenExpired(holdToken, expiresAt)` | Avisa uma vez que o token expirou. Descarte-o antes de iniciar uma nova sessão. |
+| `onError(action, message)` | Ação e mensagem para erros do mapa e das chamadas diretas. Não inclui status HTTP nem corpo da API. |
 
-await chart.getBuilder()               // GET /api/render-map/builder
-await chart.getInventory()             // GET /api/render-map/inventory
-await chart.holdByLabel('A-1')          // POST /api/A-1/hold; fluxo direto, sem sincronizar o mapa
-await chart.releaseByLabel('A-1')       // POST /api/A-1/release; fluxo direto, sem sincronizar o mapa
-
-chart.setSelectedObjects(['A-1', 'A-2']) // seleciona por labels públicos do mapa
-chart.holdCreated(token, expiresAt)    // notifica o iframe de um hold externo
-chart.releaseHold()                    // libera o hold atual no iframe
-chart.updateHoldToken(token, expiresAt) // atualiza token enquanto a sessão atual está ativa
-chart.requestState()                   // solicita snapshot do estado atual
-chart.setPricing(rules)                // atualiza pricing em tempo real
-```
-
----
-
-## Referência de tipos
-
-```ts
-type SeatingChartConfig = {
-  divId: string;
-  workspaceKey: string;
-  event: string;                        // ID do evento
-  simplified?: boolean;                 // padrão: false
-  environment?: 'production' | 'sandbox'; // declarado no tipo, mas não altera o host usado
-  holdToken?: string;
-  holdTokenExpiresAt?: string | null;
-  pricing?: PricingRule[];
-  height?: number | string;             // padrão: 600px
-  width?: number | string;              // padrão: 100%
-  onReady?: (eventId: string, objects: MapObject[]) => void;
-  onSelectionChanged?: (items: MapObject[]) => void;
-  onObjectClicked?: (objectType: string, object: MapObject) => void;
-  onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
-  onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
-  onHoldCreated?: (holdToken: string, expiresAt: string | null, items: MapObject[]) => void;
-  onHoldReleased?: (items: MapObject[]) => void;
-  onState?: (state: SessionState) => void;
-  onHoldTokenCreated?: (holdToken: string, expiresAt: string) => void;
-  onHoldTokenUpdated?: (holdToken: string | null, expiresAt: string | null) => void;
-  onHoldTokenExpired?: (holdToken: string | null, expiresAt: string | null) => void;
-  onError?: (action: string, message: string) => void;
-};
-
-type SessionState = {
-  eventId: string;
-  selectedItems: MapObject[]; // lugares selecionados com label, categoria e pricing quando disponível
-  holdToken: string | null;   // token canônico da sessão/hold
-  expiresAt: string | null;
-};
-
-// Assento, lugar de mesa, mesa ou área (camarote é área)
-`onCategoryChanged` recebe a chave e a label da categoria ativa. Ao selecionar “Todos”, ambos os valores são `null`.
-
-```js
-onCategoryChanged(categoryKey, categoryLabel) {
-  console.log({ categoryKey, categoryLabel });
-  // Ex.: { categoryKey: '3', categoryLabel: 'Mesa' }
-  // Em “Todos”: { categoryKey: null, categoryLabel: null }
-}
-```
-
-type MapObject = {
-  label: string;              // definido no Builder, único no mapa
-  categoryKey: string | null; // chave da categoria definida no Builder
-  categoryLabel: string | null;
-  ticketType?: TicketType | null; // tipo de ingresso escolhido para este lugar
-};
-
-type PricingRule = {
-  categoryKey: string;    // key da categoria definida no Builder
-  ticketTypes: TicketType[];
-};
-
-type TicketType = {
-  id: string;
-  label: string;
-  color?: string | null;
-  price?: number | null;
-  currency?: string | null;
-};
-
-type InventoryStatusResponse = {
-  label: string;
-  status: 'available' | 'held' | string;
-  created?: boolean;
-};
-
-```
+`MapObject` contém `label`, `categoryKey`, `categoryLabel` e, quando houver preço por categoria, `ticketType`. `SessionState.selectedItems` é uma lista de `MapObject`. Uma regra de preço contém a chave exata da categoria do Builder e uma lista de tipos de ingresso; cada tipo exige `id` e `label`, enquanto `color`, `price` e `currency` são opcionais.
