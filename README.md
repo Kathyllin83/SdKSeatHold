@@ -27,65 +27,65 @@ const chart = new ReservaAqui({
 }).render();
 ```
 
-`onError` é opcional. Todos os callbacks são opcionais e retornam `void`; o SDK usa os argumentos recebidos, não o valor retornado pelo callback.
+Todos os callbacks são opcionais e têm retorno `void`.
 
 ## Classe e métodos
 
-Importe `ReservaAqui` e crie uma instância passando `ReservaAquiConfig`. Com exceção dos quatro métodos HTTP indicados abaixo, os métodos de controle comunicam-se com o mapa pelo `postMessage` do `iframe` e retornam `void`.
+Crie a instância com `ReservaAquiConfig`. Os métodos abaixo indicam os argumentos aceitos, a ação observável e o retorno.
 
 ### `render(): this`
 
-Sem parâmetros. Localiza o elemento `divId`, cria e insere o `iframe` e registra o listener de mensagens do mapa. A URL do `iframe` recebe o evento, a chave pública e as opções de sessão e apresentação. Retorna a própria instância. Lança `Error` se o elemento não existir.
+**Recebe:** nenhum argumento. **Faz:** exibe o mapa no elemento configurado em `divId`. **Retorna:** a própria instância; lança `Error` se o elemento não existir.
 
 ### `destroy(): void`
 
-Sem parâmetros. Remove o listener de mensagens e o `iframe`. Não chama a API, não libera holds e não encerra a sessão no servidor.
+**Recebe:** nenhum argumento. **Faz:** remove o mapa da página. **Retorna:** `void`.
 
 ### `setSelectedObjects(labels: string[]): void`
 
-Envia ao mapa as labels que devem ficar selecionadas. O embed processa a seleção e seus holds. Não retorna a seleção processada; acompanhe `onSelectionChanged`, `onHoldCreated` e `onHoldReleased`.
+**Recebe:** uma lista de labels públicas. **Faz:** define quais objetos ficam selecionados no mapa. **Retorna:** `void`; a seleção e os holds resultantes são informados pelos callbacks.
 
 ### `holdCreated(holdToken: string, expiresAt: string | null): void`
 
-Envia ao mapa a confirmação de um hold que foi criado fora do SDK. Não chama a API nem cria o hold. `expiresAt` deve ser uma data ISO 8601 ou `null`.
+**Recebe:** o hold token e a expiração ISO 8601, ou `null`. **Faz:** informa ao mapa o hold associado a esses dados. **Retorna:** `void`.
 
 ### `releaseHold(): void`
 
-Pede ao mapa para liberar o hold da seleção atual. A conclusão é informada por `onHoldReleased`. Não retorna uma resposta HTTP.
+**Recebe:** nenhum argumento. **Faz:** solicita a liberação do hold da seleção atual. **Retorna:** `void`; os objetos liberados são informados por `onHoldReleased`.
 
 ### `updateHoldToken(holdToken: string, expiresAt?: string | null): void`
 
-Atualiza o token mantido pela instância e envia a alteração ao mapa. Não cria nem renova o token e não chama a API. Se o token mudar e `expiresAt` for omitido ou `null`, a expiração anterior é apagada. A confirmação chega em `onHoldTokenUpdated`. Se a instância já expirou, não atualiza e chama `onError`.
+**Recebe:** o hold token e, opcionalmente, sua expiração ISO 8601 ou `null`. **Faz:** atualiza os dados da sessão usados pelo mapa. Se o token mudar sem uma nova expiração, a expiração anterior deixa de valer. **Retorna:** `void`; a atualização é informada por `onHoldTokenUpdated`.
 
 ### `requestState(): void`
 
-Solicita ao mapa um retrato da seleção e da sessão atuais. Não retorna o estado diretamente; a resposta chega em `onState(state)`.
+**Recebe:** nenhum argumento. **Faz:** solicita o estado atual da seleção e da sessão. **Retorna:** `void`; o estado é entregue por `onState(state)`.
 
 ### `setPricing(pricing: PricingRule[]): void`
 
-Envia as regras de preço ao mapa. Cada `categoryKey` deve corresponder exatamente à chave da categoria configurada no Builder. Não retorna uma resposta; o mapa associa o tipo escolhido ao `MapObject.ticketType` entregue nos callbacks.
+**Recebe:** uma lista de `PricingRule`. **Faz:** define os tipos de ingresso disponíveis por categoria; cada `categoryKey` deve corresponder à chave da categoria no Builder. **Retorna:** `void`; a escolha fica disponível em `MapObject.ticketType`.
 
 ### `ensureValidHoldToken(): Promise<{ holdToken: string; expiresAt: string | null }>`
 
-Valida o token mantido na instância e a expiração, se informada. Não faz uma chamada HTTP, não cria e não renova tokens. Resolve com o token e a expiração. Rejeita com `ReservaAquiApiError` quando não há token (`status: 400`) ou quando ele está vencido (`status: 401`). A falha também aciona `onError`; token vencido também aciona `onHoldTokenExpired`.
+**Recebe:** nenhum argumento. **Faz:** verifica se o hold token atual pode ser usado. **Retorna:** uma `Promise` com `{ holdToken, expiresAt }`; rejeita com `ReservaAquiApiError` se o token estiver ausente ou vencido.
 
 ### `getBuilder<T = unknown>(): Promise<T>`
 
-Faz `GET /api/render-map/builder`. Envia `X-SeatHold-Event-Id`, `X-SeatHold-Public-Key` e `X-SeatHold-Session-Token`; não envia corpo. O token precisa estar definido e válido na instância. Resolve com o JSON da API, cuja estrutura é `{ "builder": ... }`.
+**Recebe:** nenhum argumento. **Faz:** obtém a estrutura publicada do mapa do evento. **Retorna:** uma `Promise` com `{ builder: ... }`. Requer hold token válido na instância.
 
 ### `getInventory<T = unknown>(): Promise<T>`
 
-Faz `GET /api/render-map/inventory` com os mesmos headers de `getBuilder()` e sem corpo. Resolve com o JSON de disponibilidade, incluindo `unavailable_labels`, `held_by_session_labels`, `session_id`, `session_expires_at`, `availability_mode`, `reservation_duration_minutes`, `window_starts_at` e `window_ends_at`. Não retorna uma lista `items` e este método não aceita `starts_at`.
+**Recebe:** nenhum argumento. **Faz:** obtém a disponibilidade atual dos objetos para a sessão. **Retorna:** uma `Promise` com `unavailable_labels`, `held_by_session_labels`, `session_id`, `session_expires_at`, `availability_mode`, `reservation_duration_minutes`, `window_starts_at` e `window_ends_at`. Requer hold token válido na instância.
 
 ### `holdByLabel(label: string): Promise<InventoryStatusResponse>`
 
-Faz `POST /api/{label}/hold`, com a label codificada como segmento de URL, os headers de sessão e sem corpo. Resolve com `{ label, status, created }`; `status` é `held` e `created` indica se esta chamada criou o hold. Não atualiza a seleção visual do `iframe`. Este método não envia `starts_at`.
+**Recebe:** a label pública do objeto. **Faz:** solicita um hold para esse objeto. **Retorna:** uma `Promise` com `{ label, status, created }`; `status` informa o estado e `created` informa se o hold foi criado. A seleção visual não é alterada.
 
 ### `releaseByLabel(label: string): Promise<InventoryStatusResponse>`
 
-Faz `POST /api/{label}/release`, com a label codificada como segmento de URL, os headers de sessão e sem corpo. Resolve com `{ label, status }`, normalmente com `status: "free"`. Não atualiza a seleção visual do `iframe`. Este método não envia `starts_at`.
+**Recebe:** a label pública do objeto. **Faz:** solicita a liberação desse objeto. **Retorna:** uma `Promise` com `{ label, status }`; `status` informa o novo estado. A seleção visual não é alterada.
 
-As quatro chamadas HTTP usam `credentials: "include"`. Em respostas HTTP de erro, a Promise rejeita com `ReservaAquiApiError` e o SDK também chama `onError(action, message)`. `getBuilder`, `getInventory`, `holdByLabel` e `releaseByLabel` exigem um hold token válido.
+Métodos que retornam `Promise` podem rejeitar com `ReservaAquiApiError`; nesses casos, `onError(action, message)` também é chamado.
 
 ## Configuração: `ReservaAquiConfig`
 
@@ -117,7 +117,7 @@ Todos os callbacks são opcionais e têm retorno `void`; o SDK ignora qualquer v
 - **`onHoldTokenCreated(holdToken, expiresAt)`** — recebe o token (`string`) e a expiração (`string`) criados pelo mapa quando a instância começa sem token.
 - **`onHoldTokenUpdated(holdToken, expiresAt)`** — recebe os valores confirmados pelo mapa após `updateHoldToken()`; ambos podem ser `null`.
 - **`onHoldTokenExpired(holdToken, expiresAt)`** — recebe o token e a expiração que venceram; ambos podem ser `null`. É chamado uma vez por instância expirada.
-- **`onError(action, message)`** — recebe a ação (`string`) e a mensagem (`string`). Não recebe status HTTP nem o payload da resposta.
+- **`onError(action, message)`** — recebe a ação (`string`) e a mensagem (`string`) de um erro.
 
 ## Tipos recebidos e enviados
 
@@ -154,12 +154,12 @@ Cada `TicketType` exige `id: string` e `label: string`. Os campos opcionais são
 
 ### `ReservaAquiApiError`
 
-Erro rejeitado pelas Promises HTTP e por `ensureValidHoldToken()`:
+Erro rejeitado pelas Promises e por `ensureValidHoldToken()`:
 
 - `message: string` — mensagem do erro.
-- `status?: number` — status HTTP ou `400`/`401` nas validações locais do token.
+- `status?: number` — código de status da falha.
 - `code?: string` — código quando o JSON recebido contém um campo `code`.
-- `payload?: unknown` — corpo JSON original da resposta. O SDK não converte nem normaliza o corpo.
+- `payload?: unknown` — dados adicionais da falha, quando disponíveis.
 
 ## Compatibilidade
 
