@@ -9,7 +9,7 @@ export type {
   IncomingMessage,
   OutgoingMessage,
   ReservaAquiEnvironment,
-  SessionTokenResponse,
+  HoldTokenResponse,
   InventoryStatusResponse,
   ReservaAquiApiError,
   ReservaAquiApiErrorCode,

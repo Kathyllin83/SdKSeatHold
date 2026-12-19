@@ -8,9 +8,9 @@ export type TicketType = {
 
 export type ReservaAquiEnvironment = 'production' | 'sandbox';
 
-export type SessionTokenResponse = {
-  session_token: string;
-  expires_at: string;
+export type HoldTokenResponse = {
+  holdToken: string;
+  expiresAt: string;
 };
 
 export type InventoryStatusResponse = {
@@ -40,7 +40,6 @@ export type PricingRule = {
 };
 
 export type SectionSummary = {
-  id: string | number;
   label: string;
   /** Category key defined in the Builder */
   key: string | null;
@@ -60,37 +59,34 @@ export type MapObject = {
 
 export type SessionState = {
   eventId: string;
-  selectedSeatIds: Array<string | number>;
-  /** Since the session-token refactor, `holdId` mirrors the session token value. */
-  holdId: number | string | null;
-  /** Since the session-token refactor, `holdToken` mirrors the session token value. */
+  /** Current selected objects, described with their public labels and category. */
+  selectedItems: MapObject[];
+  /** Canonical token for the active session and its holds. */
   holdToken: string | null;
-  sessionToken: string | null;
-  sessionExpiresAt: string | null;
   expiresAt: string | null;
 };
 
 // Messages the SDK sends INTO the iframe
 export type IncomingMessage =
-  | { type: 'reserva-aqui:set_selected_seats'; seatIds: Array<string | number> }
-  | { type: 'reserva-aqui:hold_created'; holdId: string; holdToken: string; sessionToken: string; expiresAt: string | null }
+  | { type: 'reserva-aqui:set_selected_objects'; labels: string[] }
+  | { type: 'reserva-aqui:hold_created'; holdToken: string; expiresAt: string | null }
   | { type: 'reserva-aqui:release_hold' }
-  | { type: 'reserva-aqui:update_session'; sessionToken: string; expiresAt?: string | null }
+  | { type: 'reserva-aqui:update_session'; holdToken: string; expiresAt?: string | null }
   | { type: 'reserva-aqui:request_state' }
   | { type: 'reserva-aqui:set_pricing'; pricing: PricingRule[] };
 
 // Messages the SDK receives FROM the iframe
 export type OutgoingMessage =
   | { type: 'reserva-aqui:ready'; eventId: string; objects?: MapObject[]; categories?: SectionSummary[] }
-  | { type: 'reserva-aqui:selection_changed'; seatIds: Array<string | number>; items: MapObject[] }
-  | { type: 'reserva-aqui:object_clicked'; objectId: number | string; objectType: string; label: string; categoryKey: string | null; categoryLabel: string | null }
+  | { type: 'reserva-aqui:selection_changed'; items: MapObject[] }
+  | { type: 'reserva-aqui:object_clicked'; objectType: string; object: MapObject }
   | { type: 'reserva-aqui:category_changed'; categoryKey: string | null; categoryLabel?: string | null }
   | { type: 'reserva-aqui:view_changed'; zoom: number; position: { x: number; y: number } }
-  | { type: 'reserva-aqui:hold_created'; holdId: number | string; holdToken: string | null; expiresAt: string | null; seatIds: Array<string | number>; items?: MapObject[] }
-  | { type: 'reserva-aqui:hold_released'; seatIds?: Array<string | number>; items?: MapObject[] }
-  | { type: 'reserva-aqui:state'; eventId: string; selectedSeatIds: Array<string | number>; holdId: number | string | null; holdToken: string | null; sessionToken?: string | null; sessionExpiresAt?: string | null; expiresAt: string | null }
-  | { type: 'reserva-aqui:session_created'; sessionToken: string; expiresAt: string }
-  | { type: 'reserva-aqui:session_updated'; sessionToken: string | null; expiresAt: string | null }
+  | { type: 'reserva-aqui:hold_created'; holdToken: string; expiresAt: string | null; items: MapObject[] }
+  | { type: 'reserva-aqui:hold_released'; items: MapObject[] }
+  | { type: 'reserva-aqui:state'; eventId: string; selectedItems: MapObject[]; holdToken: string | null; expiresAt: string | null }
+  | { type: 'reserva-aqui:session_created'; holdToken: string; expiresAt: string }
+  | { type: 'reserva-aqui:session_updated'; holdToken: string | null; expiresAt: string | null }
   | { type: 'reserva-aqui:error'; action: string; message: string };
 
 export type SeatingChartConfig = {
@@ -102,14 +98,14 @@ export type SeatingChartConfig = {
   event: string;
   /** Use the simplified public map presentation; defaults to false. */
   simplified?: boolean;
-  /** Optional backend environment for session creation */
+  /** Optional backend environment for hold-token creation */
   environment?: ReservaAquiEnvironment;
-  /** Optional session token for authenticated holds */
-  sessionToken?: string;
-  /** Optional session expiration for SDK-managed refresh */
-  sessionExpiresAt?: string | null;
-  /** Milliseconds before expiration when the SDK should recreate the session */
-  sessionRefreshBufferMs?: number;
+  /** Optional hold token supplied by the integrator */
+  holdToken?: string;
+  /** Optional hold-token expiration for SDK-managed refresh */
+  holdTokenExpiresAt?: string | null;
+  /** Milliseconds before expiration when the SDK should recreate the hold token */
+  holdTokenRefreshBufferMs?: number;
   /** Multiprice rules: define ticket types per category key */
   pricing?: PricingRule[];
   /** iframe height (default: 600px) */
@@ -120,17 +116,14 @@ export type SeatingChartConfig = {
   // — Callbacks —
   /** `objects`: every bookable object still available, by label and category. */
   onReady?: (eventId: string, objects: MapObject[]) => void;
-  /** `seatIds` are internal ids (use them with setSelectedSeats); `items` describe the selection. */
-  onSelectionChanged?: (seatIds: Array<string | number>, items: MapObject[]) => void;
-  onObjectClicked?: (objectId: number | string, objectType: string, object: MapObject) => void;
+  onSelectionChanged?: (items: MapObject[]) => void;
+  onObjectClicked?: (objectType: string, object: MapObject) => void;
   onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
   onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
-  /** Since the session-token refactor, `holdId` and `holdToken` both mirror `sessionToken`. */
-  onHoldCreated?: (holdId: number | string, holdToken: string | null, expiresAt: string | null, seatIds: Array<string | number>, items: MapObject[]) => void;
-  /** `seatIds` and `items` identify the places released from the hold. */
-  onHoldReleased?: (seatIds: Array<string | number>, items: MapObject[]) => void;
+  onHoldCreated?: (holdToken: string, expiresAt: string | null, items: MapObject[]) => void;
+  onHoldReleased?: (items: MapObject[]) => void;
   onState?: (state: SessionState) => void;
-  onSessionCreated?: (sessionToken: string, expiresAt: string) => void;
-  onSessionUpdated?: (sessionToken: string | null, expiresAt: string | null) => void;
+  onHoldTokenCreated?: (holdToken: string, expiresAt: string) => void;
+  onHoldTokenUpdated?: (holdToken: string | null, expiresAt: string | null) => void;
   onError?: (action: string, message: string) => void;
 };

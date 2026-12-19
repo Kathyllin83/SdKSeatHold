@@ -6,10 +6,12 @@ import type {
   ReservaAquiApiError,
   SeatingChartConfig,
   SectionSummary,
-  SessionTokenResponse,
+  HoldTokenResponse,
 } from './types';
 
 export const RESERVA_AQUI_BASE_URL = 'https://engine.reservaqui.io';
+
+type SessionTokenApiResponse = { session_token: string; expires_at: string };
 
 export class SeatingChart {
   private readonly config: SeatingChartConfig;
@@ -17,14 +19,14 @@ export class SeatingChart {
   private messageHandler: ((event: MessageEvent) => void) | null = null;
   private iframeOrigin: string = '';
   private categories: SectionSummary[] = [];
-  private sessionToken: string | null;
-  private sessionExpiresAt: string | null;
-  private sessionRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private holdToken: string | null;
+  private holdTokenExpiresAt: string | null;
+  private holdTokenRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config: SeatingChartConfig) {
     this.config = config;
-    this.sessionToken = config.sessionToken ?? null;
-    this.sessionExpiresAt = config.sessionExpiresAt ?? null;
+    this.holdToken = config.holdToken ?? null;
+    this.holdTokenExpiresAt = config.holdTokenExpiresAt ?? null;
   }
 
   render(): this {
@@ -61,9 +63,9 @@ export class SeatingChart {
       window.removeEventListener('message', this.messageHandler);
       this.messageHandler = null;
     }
-    if (this.sessionRefreshTimer) {
-      clearTimeout(this.sessionRefreshTimer);
-      this.sessionRefreshTimer = null;
+    if (this.holdTokenRefreshTimer) {
+      clearTimeout(this.holdTokenRefreshTimer);
+      this.holdTokenRefreshTimer = null;
     }
     if (this.iframe) {
       this.iframe.remove();
@@ -71,16 +73,14 @@ export class SeatingChart {
     }
   }
 
-  setSelectedSeats(seatIds: Array<string | number>): void {
-    this.send({ type: 'reserva-aqui:set_selected_seats', seatIds });
+  setSelectedObjects(labels: string[]): void {
+    this.send({ type: 'reserva-aqui:set_selected_objects', labels });
   }
 
-  holdCreated(sessionToken: string, expiresAt: string | null): void {
+  holdCreated(holdToken: string, expiresAt: string | null): void {
     this.send({
       type: 'reserva-aqui:hold_created',
-      holdId: sessionToken,
-      holdToken: sessionToken,
-      sessionToken,
+      holdToken,
       expiresAt,
     });
   }
@@ -89,13 +89,16 @@ export class SeatingChart {
     this.send({ type: 'reserva-aqui:release_hold' });
   }
 
-  updateSession(sessionToken: string, expiresAt?: string | null): void {
-    this.sessionToken = sessionToken;
+  updateHoldToken(holdToken: string, expiresAt?: string | null): void {
+    const tokenChanged = holdToken !== this.holdToken;
+    this.holdToken = holdToken;
     if (expiresAt != null) {
-      this.sessionExpiresAt = expiresAt;
-      this.scheduleSessionRefresh();
+      this.holdTokenExpiresAt = expiresAt;
+    } else if (tokenChanged) {
+      this.holdTokenExpiresAt = null;
     }
-    this.send({ type: 'reserva-aqui:update_session', sessionToken, expiresAt });
+    this.scheduleHoldTokenRefresh();
+    this.send({ type: 'reserva-aqui:update_session', holdToken, expiresAt });
   }
 
   requestState(): void {
@@ -106,65 +109,66 @@ export class SeatingChart {
     this.send({ type: 'reserva-aqui:set_pricing', pricing });
   }
 
-  async createSessionToken(): Promise<SessionTokenResponse> {
-    return this.requestSessionToken('created');
+  async createHoldToken(): Promise<HoldTokenResponse> {
+    return this.requestHoldToken('created');
   }
 
-  async refreshSessionToken(): Promise<SessionTokenResponse> {
-    return this.requestSessionToken('updated');
+  async refreshHoldToken(): Promise<HoldTokenResponse> {
+    return this.requestHoldToken('updated');
   }
 
-  private async requestSessionToken(trigger: 'created' | 'updated'): Promise<SessionTokenResponse> {
+  private async requestHoldToken(trigger: 'created' | 'updated'): Promise<HoldTokenResponse> {
     const response = await fetch(`${this.getApiBaseUrl()}/api/session-tokens`, {
       method: 'POST',
       credentials: 'include',
       headers: this.buildHeaders(false, undefined, true),
     });
-    const payload = await this.parseJson<SessionTokenResponse>(response);
+    const payload = await this.parseJson<SessionTokenApiResponse>(response);
     if (!response.ok) {
-      throw this.createApiError('createSessionToken', response.status, payload);
+      throw this.createApiError('createHoldToken', response.status, payload);
     }
 
-    this.sessionToken = payload.session_token;
-    this.sessionExpiresAt = payload.expires_at;
-    this.scheduleSessionRefresh();
-    this.syncIframeSession(payload.session_token, payload.expires_at);
+    const holdTokenResponse = { holdToken: payload.session_token, expiresAt: payload.expires_at };
+    this.holdToken = holdTokenResponse.holdToken;
+    this.holdTokenExpiresAt = holdTokenResponse.expiresAt;
+    this.scheduleHoldTokenRefresh();
+    this.syncIframeSession(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
     if (trigger === 'created') {
-      this.config.onSessionCreated?.(payload.session_token, payload.expires_at);
+      this.config.onHoldTokenCreated?.(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
     } else {
-      this.config.onSessionUpdated?.(payload.session_token, payload.expires_at);
+      this.config.onHoldTokenUpdated?.(holdTokenResponse.holdToken, holdTokenResponse.expiresAt);
     }
-    return payload;
+    return holdTokenResponse;
   }
 
-  async ensureValidSession(): Promise<SessionTokenResponse> {
-    if (!this.sessionToken || this.isSessionNearExpiry()) {
-      return this.requestSessionToken(this.sessionToken ? 'updated' : 'created');
+  async ensureValidHoldToken(): Promise<HoldTokenResponse> {
+    if (!this.holdToken || this.isHoldTokenNearExpiry()) {
+      return this.requestHoldToken(this.holdToken ? 'updated' : 'created');
     }
 
     return {
-      session_token: this.sessionToken,
-      expires_at: this.sessionExpiresAt ?? new Date(0).toISOString(),
+      holdToken: this.holdToken,
+      expiresAt: this.holdTokenExpiresAt ?? new Date(0).toISOString(),
     };
   }
 
   async getBuilder<T = unknown>(): Promise<T> {
-    await this.ensureValidSession();
+    await this.ensureValidHoldToken();
     return this.getProtectedJson<T>('/api/render-map/builder');
   }
 
   async getInventory<T = unknown>(): Promise<T> {
-    await this.ensureValidSession();
+    await this.ensureValidHoldToken();
     return this.getProtectedJson<T>('/api/render-map/inventory');
   }
 
   async holdByLabel(label: string): Promise<InventoryStatusResponse> {
-    await this.ensureValidSession();
+    await this.ensureValidHoldToken();
     return this.postProtectedJson<InventoryStatusResponse>(`/api/${encodeURIComponent(label)}/hold`);
   }
 
   async releaseByLabel(label: string): Promise<InventoryStatusResponse> {
-    await this.ensureValidSession();
+    await this.ensureValidHoldToken();
     return this.postProtectedJson<InventoryStatusResponse>(`/api/${encodeURIComponent(label)}/release`);
   }
 
@@ -199,15 +203,11 @@ export class SeatingChart {
         break;
 
       case 'reserva-aqui:selection_changed':
-        this.config.onSelectionChanged?.(data.seatIds, data.items ?? []);
+        this.config.onSelectionChanged?.(data.items ?? []);
         break;
 
       case 'reserva-aqui:object_clicked':
-        this.config.onObjectClicked?.(data.objectId, data.objectType, {
-          label: data.label,
-          categoryKey: data.categoryKey ?? null,
-          categoryLabel: data.categoryLabel ?? null,
-        });
+        this.config.onObjectClicked?.(data.objectType, data.object);
         break;
 
       case 'reserva-aqui:category_changed':
@@ -222,37 +222,34 @@ export class SeatingChart {
         break;
 
       case 'reserva-aqui:hold_created':
-        this.config.onHoldCreated?.(data.holdId, data.holdToken, data.expiresAt, data.seatIds, data.items ?? []);
+        this.config.onHoldCreated?.(data.holdToken, data.expiresAt, data.items);
         break;
 
       case 'reserva-aqui:hold_released':
-        this.config.onHoldReleased?.(data.seatIds ?? [], data.items ?? []);
+        this.config.onHoldReleased?.(data.items);
         break;
 
       case 'reserva-aqui:state':
         this.config.onState?.({
           eventId: data.eventId,
-          selectedSeatIds: data.selectedSeatIds,
-          holdId: data.holdId,
+          selectedItems: data.selectedItems ?? [],
           holdToken: data.holdToken,
-          sessionToken: data.sessionToken ?? null,
-          sessionExpiresAt: data.sessionExpiresAt ?? data.expiresAt,
           expiresAt: data.expiresAt,
         });
         break;
 
       case 'reserva-aqui:session_created':
-        this.sessionToken = data.sessionToken;
-        this.sessionExpiresAt = data.expiresAt;
-        this.scheduleSessionRefresh();
-        this.config.onSessionCreated?.(data.sessionToken, data.expiresAt);
+        this.holdToken = data.holdToken;
+        this.holdTokenExpiresAt = data.expiresAt;
+        this.scheduleHoldTokenRefresh();
+        this.config.onHoldTokenCreated?.(data.holdToken, data.expiresAt);
         break;
 
       case 'reserva-aqui:session_updated':
-        this.sessionToken = data.sessionToken;
-        this.sessionExpiresAt = data.expiresAt ?? null;
-        this.scheduleSessionRefresh();
-        this.config.onSessionUpdated?.(data.sessionToken, data.expiresAt);
+        this.holdToken = data.holdToken;
+        this.holdTokenExpiresAt = data.expiresAt ?? null;
+        this.scheduleHoldTokenRefresh();
+        this.config.onHoldTokenUpdated?.(data.holdToken, data.expiresAt);
         break;
 
       case 'reserva-aqui:error':
@@ -266,7 +263,7 @@ export class SeatingChart {
     const params = new URLSearchParams({
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
-      ...(this.sessionToken ? { session_token: this.sessionToken } : {}),
+      ...(this.holdToken ? { session_token: this.holdToken } : {}),
       simplified: String(this.config.simplified ?? false),
       // Asks the embed to talk with the `reserva-aqui:` message prefix.
       protocol: 'reserva-aqui',
@@ -278,18 +275,18 @@ export class SeatingChart {
     return RESERVA_AQUI_BASE_URL;
   }
 
-  private buildHeaders(includeSessionToken: boolean, sessionToken?: string, includeEnvironment: boolean = false): HeadersInit {
+  private buildHeaders(includeHoldToken: boolean, holdToken?: string, includeEnvironment: boolean = false): HeadersInit {
     const headers: Record<string, string> = {
       'X-SeatHold-Event-Id': this.config.event,
       'X-SeatHold-Public-Key': this.config.workspaceKey,
     };
 
-    if (includeSessionToken) {
-      const resolvedSessionToken = sessionToken ?? this.sessionToken;
-      if (!resolvedSessionToken) {
-        throw this.createApiError('missingSessionToken', 400, { code: 'session_token_required' });
+    if (includeHoldToken) {
+      const resolvedHoldToken = holdToken ?? this.holdToken;
+      if (!resolvedHoldToken) {
+        throw this.createApiError('missingHoldToken', 400, { code: 'session_token_required' });
       }
-      headers['X-SeatHold-Session-Token'] = resolvedSessionToken;
+      headers['X-SeatHold-Session-Token'] = resolvedHoldToken;
     }
 
     if (includeEnvironment && this.config.environment) {
@@ -346,34 +343,34 @@ export class SeatingChart {
     return error;
   }
 
-  private isSessionNearExpiry(): boolean {
-    if (!this.sessionExpiresAt) return false;
-    const refreshBufferMs = this.config.sessionRefreshBufferMs ?? 30_000;
-    return Date.parse(this.sessionExpiresAt) - Date.now() <= refreshBufferMs;
+  private isHoldTokenNearExpiry(): boolean {
+    if (!this.holdTokenExpiresAt) return false;
+    const refreshBufferMs = this.config.holdTokenRefreshBufferMs ?? 30_000;
+    return Date.parse(this.holdTokenExpiresAt) - Date.now() <= refreshBufferMs;
   }
 
-  private scheduleSessionRefresh(): void {
-    if (this.sessionRefreshTimer) {
-      clearTimeout(this.sessionRefreshTimer);
-      this.sessionRefreshTimer = null;
+  private scheduleHoldTokenRefresh(): void {
+    if (this.holdTokenRefreshTimer) {
+      clearTimeout(this.holdTokenRefreshTimer);
+      this.holdTokenRefreshTimer = null;
     }
-    if (!this.sessionExpiresAt) return;
+    if (!this.holdTokenExpiresAt) return;
 
-    const refreshBufferMs = this.config.sessionRefreshBufferMs ?? 30_000;
-    const delay = Date.parse(this.sessionExpiresAt) - Date.now() - refreshBufferMs;
+    const refreshBufferMs = this.config.holdTokenRefreshBufferMs ?? 30_000;
+    const delay = Date.parse(this.holdTokenExpiresAt) - Date.now() - refreshBufferMs;
     if (delay <= 0) return;
 
-    this.sessionRefreshTimer = setTimeout(async () => {
+    this.holdTokenRefreshTimer = setTimeout(async () => {
       try {
-        await this.requestSessionToken('updated');
+        await this.requestHoldToken('updated');
       } catch {
         // Errors are already surfaced through onError.
       }
     }, delay);
   }
 
-  private syncIframeSession(sessionToken: string, expiresAt: string): void {
-    this.send({ type: 'reserva-aqui:update_session', sessionToken, expiresAt });
+  private syncIframeSession(holdToken: string, expiresAt: string): void {
+    this.send({ type: 'reserva-aqui:update_session', holdToken, expiresAt });
   }
 
   private resolveSize(value: number | string | undefined, fallback: string): string {

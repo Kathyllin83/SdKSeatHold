@@ -1,4 +1,4 @@
-import type { InventoryStatusResponse, PricingRule, SeatingChartConfig, SessionTokenResponse } from './types';
+import type { InventoryStatusResponse, PricingRule, SeatingChartConfig, HoldTokenResponse } from './types';
 export declare const RESERVA_AQUI_BASE_URL = "https://engine.reservaqui.io";
 export declare class SeatingChart {
     private readonly config;
@@ -6,22 +6,22 @@ export declare class SeatingChart {
     private messageHandler;
     private iframeOrigin;
     private categories;
-    private sessionToken;
-    private sessionExpiresAt;
-    private sessionRefreshTimer;
+    private holdToken;
+    private holdTokenExpiresAt;
+    private holdTokenRefreshTimer;
     constructor(config: SeatingChartConfig);
     render(): this;
     destroy(): void;
-    setSelectedSeats(seatIds: Array<string | number>): void;
-    holdCreated(sessionToken: string, expiresAt: string | null): void;
+    setSelectedObjects(labels: string[]): void;
+    holdCreated(holdToken: string, expiresAt: string | null): void;
     releaseHold(): void;
-    updateSession(sessionToken: string, expiresAt?: string | null): void;
+    updateHoldToken(holdToken: string, expiresAt?: string | null): void;
     requestState(): void;
     setPricing(pricing: PricingRule[]): void;
-    createSessionToken(): Promise<SessionTokenResponse>;
-    refreshSessionToken(): Promise<SessionTokenResponse>;
-    private requestSessionToken;
-    ensureValidSession(): Promise<SessionTokenResponse>;
+    createHoldToken(): Promise<HoldTokenResponse>;
+    refreshHoldToken(): Promise<HoldTokenResponse>;
+    private requestHoldToken;
+    ensureValidHoldToken(): Promise<HoldTokenResponse>;
     getBuilder<T = unknown>(): Promise<T>;
     getInventory<T = unknown>(): Promise<T>;
     holdByLabel(label: string): Promise<InventoryStatusResponse>;
@@ -36,8 +36,8 @@ export declare class SeatingChart {
     private postProtectedJson;
     private parseJson;
     private createApiError;
-    private isSessionNearExpiry;
-    private scheduleSessionRefresh;
+    private isHoldTokenNearExpiry;
+    private scheduleHoldTokenRefresh;
     private syncIframeSession;
     private resolveSize;
 }

@@ -49,7 +49,7 @@ const chart = new SeatingChart({
   },
 
   // items: [{ label: 'C-14', categoryKey: '1', categoryLabel: 'Fila C', ticketType: { id: 'meia', label: 'Meia', price: 60, currency: 'BRL' } }]
-  onSelectionChanged(seatIds, items) {
+  onSelectionChanged(items) {
     console.log('Seleção atual:', items);
   },
 
@@ -62,22 +62,22 @@ const chart = new SeatingChart({
 
 ---
 
-### Passo 2 — Criar session token (obrigatório antes de qualquer hold)
+### Passo 2 — Criar hold token (obrigatório antes de qualquer hold)
 
 O SDK cria e gerencia o token automaticamente. Basta chamar antes de fazer o hold:
 
 ```js
 // O SDK verifica se o token ainda é válido; recria se estiver perto de expirar.
-const { session_token, expires_at } = await chart.ensureValidSession();
+const { holdToken, expiresAt } = await chart.ensureValidHoldToken();
 ```
 
 Ou se quiser criar explicitamente na primeira vez:
 
 ```js
-const { session_token, expires_at } = await chart.createSessionToken();
+const { holdToken, expiresAt } = await chart.createHoldToken();
 ```
 
-O SDK salva o token internamente e o renova automaticamente antes de expirar. Você **não precisa** gerenciar o timer manualmente.
+O SDK mantém o token em memória e o renova automaticamente antes de expirar. Para restaurar a sessão após recarregar a página, o integrador deve salvar o token recebido em `onHoldTokenCreated`/`onHoldTokenUpdated` e passá-lo novamente por `holdToken` e `holdTokenExpiresAt`.
 
 ---
 
@@ -112,13 +112,12 @@ Quando o mapa interno cria um hold, o SDK dispara `onHoldCreated`:
 ```js
 const chart = new SeatingChart({
   // ...
-  onHoldCreated(holdId, holdToken, expiresAt, seatIds, items) {
-    // holdId === holdToken === sessionToken (após o refactor de session-token)
+  onHoldCreated(holdToken, expiresAt, items) {
     // items também trazem ticketType quando multipricing está ativo
     fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionToken: holdId, items }),
+      body: JSON.stringify({ holdToken, items }),
     });
   },
 }).render();
@@ -143,7 +142,7 @@ const chart = new SeatingChart({
 // Quando o usuário clicar em "Reservar":
 async function reservar(label) {
   try {
-    await chart.ensureValidSession();          // 1. garante token válido
+    await chart.ensureValidHoldToken();        // 1. garante token válido
     const result = await chart.holdByLabel(label); // 2. faz o hold
     console.log('Hold criado:', result);
   } catch (err) {
@@ -173,7 +172,7 @@ Todas as requisições também enviam `credentials: 'include'` para suportar coo
 | Status | Código | Causa | Solução |
 |---|---|---|---|
 | 4xx | — | `event` não é numérico | Usar o ID numérico do evento, não slug |
-| 401/403 | `invalid_or_expired_session_token` | Token expirou | Chamar `ensureValidSession()` antes do hold — o SDK renova automaticamente |
+| 401/403 | `invalid_or_expired_session_token` | Token expirou | Chamar `ensureValidHoldToken()` antes do hold — o SDK renova automaticamente |
 | 404 | — | Label errado no path | Confirmar que o label vem de `getInventory()`, não do objectId do builder |
 | 419 | — | Cookie CSRF ausente | SDK já envia `credentials: 'include'` desde a v0.1.17 |
 | 4xx | `workspace_key_required` | Header público ausente | Verificar que `workspaceKey` está correto |
@@ -204,20 +203,20 @@ O `categoryKey` em `pricing` deve ser exatamente a key da categoria definida no 
 
 ---
 
-## Captura de session token do iframe
+## Captura do hold token do iframe
 
-Se o próprio embed criar a sessão internamente (modo padrão sem `createSessionToken()` explícito):
+Se o próprio embed criar o token internamente (modo padrão sem `createHoldToken()` explícito):
 
 ```js
 const chart = new SeatingChart({
   // ...
-  onSessionCreated(sessionToken, expiresAt) {
+  onHoldTokenCreated(holdToken, expiresAt) {
     // primeira sessão criada pelo iframe
-    salvarNoBackend(sessionToken, expiresAt);
+    salvarNoBackend(holdToken, expiresAt);
   },
-  onSessionUpdated(sessionToken, expiresAt) {
+  onHoldTokenUpdated(holdToken, expiresAt) {
     // sessão renovada pelo iframe
-    salvarNoBackend(sessionToken, expiresAt);
+    salvarNoBackend(holdToken, expiresAt);
   },
 }).render();
 ```
@@ -230,19 +229,19 @@ const chart = new SeatingChart({
 chart.render()                         // monta o iframe
 chart.destroy()                        // remove o iframe e listeners
 
-await chart.createSessionToken()       // POST /api/session-tokens (primeira vez)
-await chart.refreshSessionToken()      // força renovação imediata
-await chart.ensureValidSession()       // reusa ou renova se próximo de expirar
+await chart.createHoldToken()          // cria o token usado pela sessão/hold
+await chart.refreshHoldToken()         // força renovação imediata
+await chart.ensureValidHoldToken()     // reusa ou renova se próximo de expirar
 
 await chart.getBuilder()               // GET /api/render-map/builder
 await chart.getInventory()             // GET /api/render-map/inventory
 await chart.holdByLabel('A-1')         // POST /api/A-1/hold
 await chart.releaseByLabel('A-1')      // POST /api/A-1/release
 
-chart.setSelectedSeats([1, 2, 3])      // seleciona assentos programaticamente
+chart.setSelectedObjects(['A-1', 'A-2']) // seleciona por labels públicos do mapa
 chart.holdCreated(token, expiresAt)    // notifica o iframe de um hold externo
 chart.releaseHold()                    // libera o hold atual no iframe
-chart.updateSession(token, expiresAt)  // atualiza token no iframe
+chart.updateHoldToken(token, expiresAt) // atualiza token no iframe
 chart.requestState()                   // solicita snapshot do estado atual
 chart.setPricing(rules)                // atualiza pricing em tempo real
 ```
@@ -258,23 +257,30 @@ type SeatingChartConfig = {
   event: string;                        // ID do evento
   simplified?: boolean;                 // padrão: false
   environment?: 'production' | 'sandbox';
-  sessionToken?: string;
-  sessionExpiresAt?: string | null;
-  sessionRefreshBufferMs?: number;      // padrão: 30000ms
+  holdToken?: string;
+  holdTokenExpiresAt?: string | null;
+  holdTokenRefreshBufferMs?: number;    // padrão: 30000ms
   pricing?: PricingRule[];
   height?: number | string;             // padrão: 600px
   width?: number | string;              // padrão: 100%
   onReady?: (eventId: string, objects: MapObject[]) => void;
-  onSelectionChanged?: (seatIds: Array<string | number>, items: MapObject[]) => void;
-  onObjectClicked?: (objectId, objectType, object: MapObject) => void;
+  onSelectionChanged?: (items: MapObject[]) => void;
+  onObjectClicked?: (objectType: string, object: MapObject) => void;
   onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
   onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
-  onHoldCreated?: (holdId, holdToken, expiresAt, seatIds, items: MapObject[]) => void;
-  onHoldReleased?: (seatIds: Array<string | number>, items: MapObject[]) => void;
+  onHoldCreated?: (holdToken, expiresAt, items: MapObject[]) => void;
+  onHoldReleased?: (items: MapObject[]) => void;
   onState?: (state: SessionState) => void;
-  onSessionCreated?: (sessionToken: string, expiresAt: string) => void;
-  onSessionUpdated?: (sessionToken: string | null, expiresAt: number | null) => void;
+  onHoldTokenCreated?: (holdToken: string, expiresAt: string) => void;
+  onHoldTokenUpdated?: (holdToken: string | null, expiresAt: string | null) => void;
   onError?: (action: string, message: string) => void;
+};
+
+type SessionState = {
+  eventId: string;
+  selectedItems: MapObject[]; // lugares selecionados com label, categoria e pricing quando disponível
+  holdToken: string | null;   // token canônico da sessão/hold
+  expiresAt: string | null;
 };
 
 // Assento, lugar de mesa, mesa ou área (camarote é área)
@@ -314,8 +320,8 @@ type InventoryStatusResponse = {
   created?: boolean;
 };
 
-type SessionTokenResponse = {
-  session_token: string;
-  expires_at: string;
+type HoldTokenResponse = {
+  holdToken: string;
+  expiresAt: string;
 };
 ```
