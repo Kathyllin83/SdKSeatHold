@@ -5,6 +5,7 @@ export declare class SeatingChart {
     private iframe;
     private messageHandler;
     private iframeOrigin;
+    private categories;
     private sessionToken;
     private sessionExpiresAt;
     private sessionRefreshTimer;

@@ -34,8 +34,8 @@ export type ReservaAquiApiError = Error & {
 };
 
 export type PricingRule = {
-  /** Section key as exposed by the embed payload (`sections[].key`) */
-  category: string;
+  /** Category key as exposed by the embed payload (`sections[].key` / `categories[].category_key`) */
+  categoryKey: string;
   ticketTypes: TicketType[];
 };
 
@@ -82,7 +82,7 @@ export type OutgoingMessage =
   | { type: 'reserva-aqui:ready'; eventId: string; objects?: MapObject[]; categories?: SectionSummary[] }
   | { type: 'reserva-aqui:selection_changed'; seatIds: Array<string | number>; items: MapObject[] }
   | { type: 'reserva-aqui:object_clicked'; objectId: number | string; objectType: string; label: string; categoryKey: string | null; categoryLabel: string | null }
-  | { type: 'reserva-aqui:category_changed'; categoryKey: string | null }
+  | { type: 'reserva-aqui:category_changed'; categoryKey: string | null; categoryLabel?: string | null }
   | { type: 'reserva-aqui:view_changed'; zoom: number; position: { x: number; y: number } }
   | { type: 'reserva-aqui:hold_created'; holdId: number | string; holdToken: string | null; expiresAt: string | null; seatIds: Array<string | number>; items?: MapObject[] }
   | { type: 'reserva-aqui:hold_released'; seatIds?: Array<string | number>; items?: MapObject[] }
@@ -121,7 +121,7 @@ export type SeatingChartConfig = {
   /** `seatIds` are internal ids (use them with setSelectedSeats); `items` describe the selection. */
   onSelectionChanged?: (seatIds: Array<string | number>, items: MapObject[]) => void;
   onObjectClicked?: (objectId: number | string, objectType: string, object: MapObject) => void;
-  onCategoryChanged?: (categoryKey: string | null) => void;
+  onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
   onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
   /** Since the session-token refactor, `holdId` and `holdToken` both mirror `sessionToken`. */
   onHoldCreated?: (holdId: number | string, holdToken: string | null, expiresAt: string | null, seatIds: Array<string | number>, items: MapObject[]) => void;

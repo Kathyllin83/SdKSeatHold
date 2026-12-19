@@ -16,6 +16,7 @@ export class SeatingChart {
   private iframe: HTMLIFrameElement | null = null;
   private messageHandler: ((event: MessageEvent) => void) | null = null;
   private iframeOrigin: string = '';
+  private categories: SectionSummary[] = [];
   private sessionToken: string | null;
   private sessionExpiresAt: string | null;
   private sessionRefreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -47,7 +48,7 @@ export class SeatingChart {
     container.appendChild(iframe);
 
     this.messageHandler = (event: MessageEvent<OutgoingMessage>) => {
-      if (event.origin !== this.iframeOrigin) return;
+      if (event.origin !== this.iframeOrigin || event.source !== this.iframe?.contentWindow) return;
       this.handleMessage(event.data);
     };
     window.addEventListener('message', this.messageHandler);
@@ -159,20 +160,20 @@ export class SeatingChart {
 
   async holdByLabel(label: string): Promise<InventoryStatusResponse> {
     await this.ensureValidSession();
-    return this.postProtectedJson<InventoryStatusResponse>(`/api/inventory/${encodeURIComponent(label)}/hold`);
+    return this.postProtectedJson<InventoryStatusResponse>(`/api/${encodeURIComponent(label)}/hold`);
   }
 
   async releaseByLabel(label: string): Promise<InventoryStatusResponse> {
     await this.ensureValidSession();
-    return this.postProtectedJson<InventoryStatusResponse>(`/api/inventory/${encodeURIComponent(label)}/release`);
+    return this.postProtectedJson<InventoryStatusResponse>(`/api/${encodeURIComponent(label)}/release`);
   }
 
   private validateAndSetPricing(pricing: PricingRule[], categories?: SectionSummary[]): void {
     const validKeys = categories?.map((category) => category.key).filter(Boolean) ?? [];
     if (validKeys.length > 0) {
       for (const rule of pricing) {
-        if (!validKeys.includes(rule.category)) {
-          console.warn(`[ReservaAqui] Pricing category "${rule.category}" has no matching section key in the embed payload — it will have no effect.`);
+        if (!validKeys.includes(rule.categoryKey)) {
+          console.warn(`[ReservaAqui] Pricing category key "${rule.categoryKey}" has no matching section key in the embed payload — it will have no effect.`);
         }
       }
     }
@@ -190,6 +191,7 @@ export class SeatingChart {
   private handleMessage(data: OutgoingMessage): void {
     switch (data.type) {
       case 'reserva-aqui:ready':
+        this.categories = data.categories ?? [];
         if (this.config.pricing && this.config.pricing.length > 0) {
           this.validateAndSetPricing(this.config.pricing, data.categories);
         }
@@ -209,7 +211,10 @@ export class SeatingChart {
         break;
 
       case 'reserva-aqui:category_changed':
-        this.config.onCategoryChanged?.(data.categoryKey);
+        this.config.onCategoryChanged?.(
+          data.categoryKey,
+          data.categoryLabel ?? this.categories.find((category) => category.key === data.categoryKey)?.label ?? null,
+        );
         break;
 
       case 'reserva-aqui:view_changed':

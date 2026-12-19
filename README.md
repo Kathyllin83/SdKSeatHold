@@ -190,7 +190,7 @@ const chart = new SeatingChart({
 
   pricing: [
     {
-      category: 'pista',   // chave da categoria definida no Builder
+      categoryKey: 'pista', // key da categoria definida no Builder
       ticketTypes: [
         { id: 'inteira', label: 'Inteira', price: 120, currency: 'BRL' },
         { id: 'meia',    label: 'Meia',    price: 60,  currency: 'BRL' },
@@ -200,7 +200,7 @@ const chart = new SeatingChart({
 }).render();
 ```
 
-O `category` em `pricing` deve ser exatamente a chave da categoria (`categoryKey`) definida no Builder.
+O `categoryKey` em `pricing` deve ser exatamente a key da categoria definida no Builder. A key identifica a categoria dentro do mapa; o SDK envia essa key ao embed sem convertê-la para ID.
 
 ---
 
@@ -236,8 +236,8 @@ await chart.ensureValidSession()       // reusa ou renova se próximo de expirar
 
 await chart.getBuilder()               // GET /api/render-map/builder
 await chart.getInventory()             // GET /api/render-map/inventory
-await chart.holdByLabel('A-1')         // POST /api/inventory/A-1/hold
-await chart.releaseByLabel('A-1')      // POST /api/inventory/A-1/release
+await chart.holdByLabel('A-1')         // POST /api/A-1/hold
+await chart.releaseByLabel('A-1')      // POST /api/A-1/release
 
 chart.setSelectedSeats([1, 2, 3])      // seleciona assentos programaticamente
 chart.holdCreated(token, expiresAt)    // notifica o iframe de um hold externo
@@ -267,7 +267,7 @@ type SeatingChartConfig = {
   onReady?: (eventId: string, objects: MapObject[]) => void;
   onSelectionChanged?: (seatIds: Array<string | number>, items: MapObject[]) => void;
   onObjectClicked?: (objectId, objectType, object: MapObject) => void;
-  onCategoryChanged?: (categoryKey: string | null) => void;
+  onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
   onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
   onHoldCreated?: (holdId, holdToken, expiresAt, seatIds, items: MapObject[]) => void;
   onHoldReleased?: (seatIds: Array<string | number>, items: MapObject[]) => void;
@@ -278,6 +278,16 @@ type SeatingChartConfig = {
 };
 
 // Assento, lugar de mesa, mesa ou área (camarote é área)
+`onCategoryChanged` recebe a chave e a label da categoria ativa. Ao selecionar “Todos”, ambos os valores são `null`.
+
+```js
+onCategoryChanged(categoryKey, categoryLabel) {
+  console.log({ categoryKey, categoryLabel });
+  // Ex.: { categoryKey: '3', categoryLabel: 'Mesa' }
+  // Em “Todos”: { categoryKey: null, categoryLabel: null }
+}
+```
+
 type MapObject = {
   label: string;              // definido no Builder, único no mapa
   categoryKey: string | null; // chave da categoria definida no Builder
@@ -285,7 +295,7 @@ type MapObject = {
 };
 
 type PricingRule = {
-  category: string;       // chave da categoria (categoryKey)
+  categoryKey: string;    // key da categoria definida no Builder
   ticketTypes: TicketType[];
 };
 

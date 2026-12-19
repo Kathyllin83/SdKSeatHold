@@ -22,8 +22,8 @@ export type ReservaAquiApiError = Error & {
     payload?: unknown;
 };
 export type PricingRule = {
-    /** Section key as exposed by the embed payload (`sections[].key`) */
-    category: string;
+    /** Category key as exposed by the embed payload (`sections[].key` / `categories[].category_key`) */
+    categoryKey: string;
     ticketTypes: TicketType[];
 };
 export type SectionSummary = {
@@ -92,6 +92,7 @@ export type OutgoingMessage = {
 } | {
     type: 'reserva-aqui:category_changed';
     categoryKey: string | null;
+    categoryLabel?: string | null;
 } | {
     type: 'reserva-aqui:view_changed';
     zoom: number;
@@ -160,7 +161,7 @@ export type SeatingChartConfig = {
     /** `seatIds` are internal ids (use them with setSelectedSeats); `items` describe the selection. */
     onSelectionChanged?: (seatIds: Array<string | number>, items: MapObject[]) => void;
     onObjectClicked?: (objectId: number | string, objectType: string, object: MapObject) => void;
-    onCategoryChanged?: (categoryKey: string | null) => void;
+    onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
     onViewChanged?: (zoom: number, position: {
         x: number;
         y: number;
