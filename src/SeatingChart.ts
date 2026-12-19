@@ -4,14 +4,14 @@ import type {
   OutgoingMessage,
   PricingRule,
   ReservaAquiApiError,
-  SeatingChartConfig,
+  ReservaAquiConfig,
   SectionSummary,
 } from './types';
 
 export const RESERVA_AQUI_BASE_URL = 'https://engine.reservaqui.io';
 
-export class SeatingChart {
-  private readonly config: SeatingChartConfig;
+export class ReservaAqui {
+  private readonly config: ReservaAquiConfig;
   private iframe: HTMLIFrameElement | null = null;
   private messageHandler: ((event: MessageEvent) => void) | null = null;
   private iframeOrigin: string = '';
@@ -20,7 +20,7 @@ export class SeatingChart {
   private holdTokenExpiresAt: string | null;
   private sessionExpired = false;
 
-  constructor(config: SeatingChartConfig) {
+  constructor(config: ReservaAquiConfig) {
     this.config = config;
     this.holdToken = config.holdToken ?? null;
     this.holdTokenExpiresAt = config.holdTokenExpiresAt ?? null;
@@ -84,7 +84,7 @@ export class SeatingChart {
 
   updateHoldToken(holdToken: string, expiresAt?: string | null): void {
     if (this.sessionExpired) {
-      this.config.onError?.('updateHoldToken', 'The token expired. Destroy this chart and create a new SeatingChart instance.');
+      this.config.onError?.('updateHoldToken', 'The token expired. Destroy this chart and create a new ReservaAqui instance.');
       return;
     }
     const tokenChanged = holdToken !== this.holdToken;
@@ -350,3 +350,6 @@ export class SeatingChart {
     return typeof value === 'number' ? `${value}px` : value;
   }
 }
+
+/** @deprecated Use ReservaAqui instead. */
+export { ReservaAqui as SeatingChart };

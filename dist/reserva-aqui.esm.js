@@ -34,7 +34,7 @@ class H {
   updateHoldToken(e, s) {
     var t, r;
     if (this.sessionExpired) {
-      (r = (t = this.config).onError) == null || r.call(t, "updateHoldToken", "The token expired. Destroy this chart and create a new SeatingChart instance.");
+      (r = (t = this.config).onError) == null || r.call(t, "updateHoldToken", "The token expired. Destroy this chart and create a new ReservaAqui instance.");
       return;
     }
     const i = e !== this.holdToken;
@@ -89,7 +89,7 @@ class H {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, i, t, r, n, o, h, d, l, c, p, u, g, f, k, m, T, y, v, E, x, w, A;
+    var s, i, t, r, o, n, h, d, l, c, u, p, g, f, k, m, T, y, v, E, x, A, w;
     switch (e.type) {
       case "reserva-aqui:ready":
         this.categories = e.categories ?? [], this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (i = (s = this.config).onReady) == null || i.call(s, e.eventId, e.objects ?? []);
@@ -98,7 +98,7 @@ class H {
         (r = (t = this.config).onSelectionChanged) == null || r.call(t, e.items ?? []);
         break;
       case "reserva-aqui:object_clicked":
-        (o = (n = this.config).onObjectClicked) == null || o.call(n, e.objectType, e.object);
+        (n = (o = this.config).onObjectClicked) == null || n.call(o, e.objectType, e.object);
         break;
       case "reserva-aqui:category_changed":
         (l = (d = this.config).onCategoryChanged) == null || l.call(
@@ -108,10 +108,10 @@ class H {
         );
         break;
       case "reserva-aqui:view_changed":
-        (p = (c = this.config).onViewChanged) == null || p.call(c, e.zoom, e.position);
+        (u = (c = this.config).onViewChanged) == null || u.call(c, e.zoom, e.position);
         break;
       case "reserva-aqui:hold_created":
-        (g = (u = this.config).onHoldCreated) == null || g.call(u, e.holdToken, e.expiresAt, e.items);
+        (g = (p = this.config).onHoldCreated) == null || g.call(p, e.holdToken, e.expiresAt, e.items);
         break;
       case "reserva-aqui:hold_released":
         (k = (f = this.config).onHoldReleased) == null || k.call(f, e.items);
@@ -134,7 +134,7 @@ class H {
         this.notifySessionExpired(e.holdToken, e.expiresAt, !1);
         break;
       case "reserva-aqui:error":
-        (A = (w = this.config).onError) == null || A.call(w, e.action, e.message);
+        (w = (A = this.config).onError) == null || w.call(A, e.action, e.message);
         break;
     }
   }
@@ -196,9 +196,9 @@ class H {
     }
   }
   createApiError(e, s, i) {
-    var o, h;
-    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, r = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, n = new Error(r ?? `ReservaAqui API request failed for ${e}`);
-    return n.code = t, n.status = s, n.payload = i, (h = (o = this.config).onError) == null || h.call(o, e, n.message), t === "invalid_or_expired_session_token" && this.notifySessionExpired(this.holdToken, this.holdTokenExpiresAt, !0), n;
+    var n, h;
+    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, r = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, o = new Error(r ?? `ReservaAqui API request failed for ${e}`);
+    return o.code = t, o.status = s, o.payload = i, (h = (n = this.config).onError) == null || h.call(n, e, o.message), t === "invalid_or_expired_session_token" && this.notifySessionExpired(this.holdToken, this.holdTokenExpiresAt, !0), o;
   }
   isHoldTokenExpired() {
     if (!this.holdTokenExpiresAt) return !1;
@@ -215,5 +215,6 @@ class H {
 }
 export {
   a as RESERVA_AQUI_BASE_URL,
+  H as ReservaAqui,
   H as SeatingChart
 };

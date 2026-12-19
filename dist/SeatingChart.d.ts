@@ -1,6 +1,6 @@
-import type { InventoryStatusResponse, PricingRule, SeatingChartConfig } from './types';
+import type { InventoryStatusResponse, PricingRule, ReservaAquiConfig } from './types';
 export declare const RESERVA_AQUI_BASE_URL = "https://engine.reservaqui.io";
-export declare class SeatingChart {
+export declare class ReservaAqui {
     private readonly config;
     private iframe;
     private messageHandler;
@@ -9,7 +9,7 @@ export declare class SeatingChart {
     private holdToken;
     private holdTokenExpiresAt;
     private sessionExpired;
-    constructor(config: SeatingChartConfig);
+    constructor(config: ReservaAquiConfig);
     render(): this;
     destroy(): void;
     setSelectedObjects(labels: string[]): void;
@@ -40,3 +40,5 @@ export declare class SeatingChart {
     private notifySessionExpired;
     private resolveSize;
 }
+/** @deprecated Use ReservaAqui instead. */
+export { ReservaAqui as SeatingChart };

@@ -12,7 +12,7 @@ Via CDN:
 <script src="https://cdn.jsdelivr.net/npm/@reserva-aqui/sdk/dist/reserva-aqui.umd.js"></script>
 ```
 
-Sem bundler, esse arquivo disponibiliza `ReservaAqui.SeatingChart` no navegador. Com npm, importe `SeatingChart` como nos exemplos abaixo.
+Sem bundler, o arquivo UMD disponibiliza a classe como `ReservaAqui.ReservaAqui`; `ReservaAqui.SeatingChart` continua disponível como alias de compatibilidade. Com npm, importe `ReservaAqui` como nos exemplos abaixo.
 
 ---
 
@@ -41,9 +41,9 @@ Crie o elemento HTML e inicialize o SDK depois que ele existir:
 ```
 
 ```js
-import { SeatingChart } from '@reserva-aqui/sdk';
+import { ReservaAqui } from '@reserva-aqui/sdk';
 
-const chart = new SeatingChart({
+const chart = new ReservaAqui({
   divId: 'seat-map',
   workspaceKey: PUBLIC_KEY,
   event: EVENT_ID,
@@ -83,11 +83,11 @@ Se a pessoa sair sem concluir, os holds expiram com a sessão e são liberados a
 
 Quando uma Promise falha, o SDK a rejeita com `ReservaAquiApiError`, contendo `message`, `status` HTTP e `payload` com o corpo recebido. O código estável da API fica em `payload.error`. `onError(action, message)` também é chamado, mas não contém status nem corpo; use-o para registro geral e trate os detalhes pela Promise.
 
-> **Eventos TIMED:** `SeatingChart` não recebe `starts_at`. Ele não pode carregar ou criar holds para a janela de um evento TIMED. Para esse caso, use uma integração própria com as rotas `/timed` da API e envie `starts_at` em UTC.
+> **Eventos TIMED:** `ReservaAqui` não recebe `starts_at`. Ele não pode carregar ou criar holds para a janela de um evento TIMED. Para esse caso, use uma integração própria com as rotas `/timed` da API e envie `starts_at` em UTC.
 ## Multiprice (opcional)
 
 ```js
-const chart = new SeatingChart({
+const chart = new ReservaAqui({
   divId: 'seat-map',
   workspaceKey: 'pub_abc123',
   event: 'ID_DO_EVENTO',
@@ -110,7 +110,9 @@ O `categoryKey` em `pricing` deve ser exatamente a key da categoria definida no 
 
 ## Referência de métodos
 
-Todos os métodos abaixo pertencem à instância criada com `new SeatingChart(config)`. Callbacks e propriedades opcionais não precisam ser informados se a integração não os utilizar.
+Todos os métodos abaixo pertencem à instância criada com `new ReservaAqui(config)`. Callbacks e propriedades opcionais não precisam ser informados se a integração não os utilizar.
+
+`SeatingChart` e `SeatingChartConfig` continuam exportados como aliases para manter compatibilidade com integrações existentes. Para código novo, use `ReservaAqui` e `ReservaAquiConfig`.
 
 | Método | O que passar | O que faz | Retorno e observações |
 |---|---|---|---|

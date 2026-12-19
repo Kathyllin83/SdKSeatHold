@@ -1,5 +1,6 @@
-export { SeatingChart, RESERVA_AQUI_BASE_URL } from './SeatingChart';
+export { ReservaAqui, SeatingChart, RESERVA_AQUI_BASE_URL } from './SeatingChart';
 export type {
+  ReservaAquiConfig,
   SeatingChartConfig,
   PricingRule,
   TicketType,

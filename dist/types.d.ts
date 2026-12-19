@@ -123,7 +123,7 @@ export type OutgoingMessage = {
     action: string;
     message: string;
 };
-export type SeatingChartConfig = {
+export type ReservaAquiConfig = {
     /** DOM element ID where the iframe will be injected */
     divId: string;
     /** Your public workspace key */
@@ -162,3 +162,5 @@ export type SeatingChartConfig = {
     onHoldTokenExpired?: (holdToken: string | null, expiresAt: string | null) => void;
     onError?: (action: string, message: string) => void;
 };
+/** @deprecated Use ReservaAquiConfig instead. */
+export type SeatingChartConfig = ReservaAquiConfig;
