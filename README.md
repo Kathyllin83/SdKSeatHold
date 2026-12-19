@@ -142,7 +142,6 @@ As chamadas que retornam Promise rejeitam com um erro que expõe `message`, `sta
 | `simplified` | Não | `boolean`, padrão `false`: apresentação simplificada do mapa. |
 | `pricing` | Não | `PricingRule[]`: tipos de ingresso associados às chaves de categoria. |
 | `height`, `width` | Não | `number` ou `string`; padrões `600px` e `100%`. Números são interpretados como pixels. |
-| `environment` | — | O tipo existe, mas não altera o host nesta versão do SDK. |
 
 Todos os callbacks são opcionais e são configurados junto com as opções acima.
 
