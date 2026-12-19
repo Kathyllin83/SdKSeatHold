@@ -8,6 +8,7 @@ export declare class SeatingChart {
     private categories;
     private holdToken;
     private holdTokenExpiresAt;
+    private readonly holdTokenByLabel;
     private holdTokenRefreshTimer;
     constructor(config: SeatingChartConfig);
     render(): this;

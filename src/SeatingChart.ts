@@ -21,6 +21,7 @@ export class SeatingChart {
   private categories: SectionSummary[] = [];
   private holdToken: string | null;
   private holdTokenExpiresAt: string | null;
+  private readonly holdTokenByLabel = new Map<string, { holdToken: string; expiresAt: string | null }>();
   private holdTokenRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config: SeatingChartConfig) {
@@ -163,13 +164,24 @@ export class SeatingChart {
   }
 
   async holdByLabel(label: string): Promise<InventoryStatusResponse> {
-    await this.ensureValidHoldToken();
-    return this.postProtectedJson<InventoryStatusResponse>(`/api/${encodeURIComponent(label)}/hold`);
+    const { holdToken } = await this.ensureValidHoldToken();
+    const response = await this.postProtectedJson<InventoryStatusResponse>(
+      `/api/${encodeURIComponent(label)}/hold`,
+      holdToken,
+    );
+    this.holdTokenByLabel.set(label, { holdToken, expiresAt: this.holdTokenExpiresAt });
+    return response;
   }
 
   async releaseByLabel(label: string): Promise<InventoryStatusResponse> {
-    await this.ensureValidHoldToken();
-    return this.postProtectedJson<InventoryStatusResponse>(`/api/${encodeURIComponent(label)}/release`);
+    const owner = this.holdTokenByLabel.get(label);
+    const holdToken = owner?.holdToken ?? (await this.ensureValidHoldToken()).holdToken;
+    const response = await this.postProtectedJson<InventoryStatusResponse>(
+      `/api/${encodeURIComponent(label)}/release`,
+      holdToken,
+    );
+    this.holdTokenByLabel.delete(label);
+    return response;
   }
 
   private validateAndSetPricing(pricing: PricingRule[], categories?: SectionSummary[]): void {
@@ -222,14 +234,27 @@ export class SeatingChart {
         break;
 
       case 'reserva-aqui:hold_created':
+        (data.items ?? []).forEach((item) => {
+          if (item.label) {
+            this.holdTokenByLabel.set(item.label, { holdToken: data.holdToken, expiresAt: data.expiresAt });
+          }
+        });
         this.config.onHoldCreated?.(data.holdToken, data.expiresAt, data.items);
         break;
 
       case 'reserva-aqui:hold_released':
+        (data.items ?? []).forEach((item) => this.holdTokenByLabel.delete(item.label));
         this.config.onHoldReleased?.(data.items);
         break;
 
       case 'reserva-aqui:state':
+        if (data.holdToken) {
+          (data.selectedItems ?? []).forEach((item) => {
+            if (item.label) {
+              this.holdTokenByLabel.set(item.label, { holdToken: data.holdToken!, expiresAt: data.expiresAt });
+            }
+          });
+        }
         this.config.onState?.({
           eventId: data.eventId,
           selectedItems: data.selectedItems ?? [],
@@ -310,11 +335,11 @@ export class SeatingChart {
     return payload;
   }
 
-  private async postProtectedJson<T>(path: string): Promise<T> {
+  private async postProtectedJson<T>(path: string, holdToken?: string): Promise<T> {
     const response = await fetch(`${this.getApiBaseUrl()}${path}`, {
       method: 'POST',
       credentials: 'include',
-      headers: this.buildHeaders(true),
+      headers: this.buildHeaders(true, holdToken),
     });
     const payload = await this.parseJson<T>(response);
     if (!response.ok) {
