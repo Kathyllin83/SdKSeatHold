@@ -26,8 +26,6 @@ Sem bundler, o arquivo UMD disponibiliza a classe como `ReservaAqui.ReservaAqui`
 | `event` | ID numérico do evento no dashboard, como a string `"42"`. Não use nome, slug ou UUID. |
 | Private key | Só no backend, para confirmar a reserva depois do pagamento. Nunca envie ao navegador. |
 
-O SDK usa `https://engine.reservaqui.io`. Não é necessário configurar uma URL base.
-
 ### 1. Instale e renderize o mapa
 
 ```bash
