@@ -69,14 +69,21 @@ A sessão pertence ao integrador. Passe o token e, se souber, a validade dele na
 ```js
 let chart;
 function createChart() {
+  const savedSession = JSON.parse(sessionStorage.getItem('reserva-aqui-session') || 'null');
   chart = new SeatingChart({
     divId: 'seat-map',
     workspaceKey: 'pub_abc123',
     event: '42',
+    holdToken: savedSession?.holdToken,
+    holdTokenExpiresAt: savedSession?.expiresAt,
+    onHoldTokenCreated(holdToken, expiresAt) {
+      sessionStorage.setItem('reserva-aqui-session', JSON.stringify({ holdToken, expiresAt }));
+    },
     onHoldTokenExpired(expiredToken, expiresAt) {
       console.log('Token expirado', { expiredToken, expiresAt });
-      chart.destroy();
-      createChart(); // nova instância, sem reutilizar o token vencido
+      sessionStorage.removeItem('reserva-aqui-session');
+      // O mapa mostra a mensagem para o cliente atualizar a página.
+      // No reload, sem o token vencido, o embed cria uma sessão nova.
     },
   }).render();
 }
@@ -85,7 +92,7 @@ createChart();
 
 Se quiser restaurar uma sessão em uma recarga normal da página, o integrador pode passar seu token salvo em `holdToken` e `holdTokenExpiresAt`. A recriação feita após expiração deve omitir esses dois valores.
 
-O SDK e o embed não persistem nem renovam a sessão existente. Se a validade for conhecida, o SDK emite `onHoldTokenExpired` ao expirar. Se não for conhecida, o evento é emitido quando a API rejeitar o token. O embed limpa a seleção. No callback, o integrador deve destruir a instância expirada e construir um `SeatingChart` novo, sem passar o token vencido. Ao iniciar sem token, o embed cria uma sessão nova; o integrador pode recebê-la em `onHoldTokenCreated` e decidir se quer persistir o token para recargas futuras.
+O SDK e o embed não persistem nem renovam a sessão existente. Se a validade for conhecida, o SDK emite `onHoldTokenExpired` ao expirar. Se não for conhecida, o evento é emitido quando a API rejeitar o token. O embed limpa a seleção e mostra ao cliente que deve atualizar a página. No callback, o integrador deve apagar o token expirado da sessão persistida. Assim, ao atualizar a página, o mapa inicia sem o token antigo e o embed cria uma sessão nova. Se o token vencido continuar salvo e for repassado, a sessão expirará novamente.
 
 O integrador também pode chamar `chart.createHoldToken()` ou `chart.refreshHoldToken()` explicitamente para pedir um token à API. Essas chamadas nunca são feitas automaticamente pelo SDK.
 
