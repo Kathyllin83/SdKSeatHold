@@ -160,4 +160,3 @@ Erro rejeitado pelas Promises e por `ensureValidHoldToken()`:
 - `status?: number` — código de status da falha.
 - `code?: string` — código quando o JSON recebido contém um campo `code`.
 - `payload?: unknown` — dados adicionais da falha, quando disponíveis.
-
