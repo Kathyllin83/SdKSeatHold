@@ -31,59 +31,59 @@ Todos os callbacks são opcionais e têm retorno `void`.
 
 ## Classe e métodos
 
-Crie a instância com `ReservaAquiConfig`. Os métodos abaixo indicam os argumentos aceitos, a ação observável e o retorno.
+Crie a instância com `ReservaAquiConfig`. Ela oferece os seguintes métodos.
 
-### `render(): this`
+### `render()`
 
-**Recebe:** nenhum argumento. **Faz:** exibe o mapa no elemento configurado em `divId`. **Retorna:** a própria instância; lança `Error` se o elemento não existir.
+Exibe o mapa no elemento configurado em `divId` e retorna a própria instância, permitindo encadear a inicialização. Lança `Error` se o elemento não existir.
 
-### `destroy(): void`
+### `destroy()`
 
-**Recebe:** nenhum argumento. **Faz:** remove o mapa da página. **Retorna:** `void`.
+Remove o mapa da página.
 
-### `setSelectedObjects(labels: string[]): void`
+### `setSelectedObjects(labels)`
 
-**Recebe:** uma lista de labels públicas. **Faz:** define quais objetos ficam selecionados no mapa. **Retorna:** `void`; a seleção e os holds resultantes são informados pelos callbacks.
+Define a seleção do mapa a partir de uma lista `string[]` com as labels públicas dos objetos. Os resultados da seleção e dos holds são informados pelos callbacks.
 
-### `holdCreated(holdToken: string, expiresAt: string | null): void`
+### `holdCreated(holdToken, expiresAt)`
 
-**Recebe:** o hold token e a expiração ISO 8601, ou `null`. **Faz:** informa ao mapa o hold associado a esses dados. **Retorna:** `void`.
+Atualiza a informação de hold no mapa usando `holdToken: string` e `expiresAt: string | null`, com a expiração em formato ISO 8601.
 
-### `releaseHold(): void`
+### `releaseHold()`
 
-**Recebe:** nenhum argumento. **Faz:** solicita a liberação do hold da seleção atual. **Retorna:** `void`; os objetos liberados são informados por `onHoldReleased`.
+Solicita a liberação do hold associado à seleção atual. Os objetos liberados são informados por `onHoldReleased`.
 
-### `updateHoldToken(holdToken: string, expiresAt?: string | null): void`
+### `updateHoldToken(holdToken, expiresAt?)`
 
-**Recebe:** o hold token e, opcionalmente, sua expiração ISO 8601 ou `null`. **Faz:** atualiza os dados da sessão usados pelo mapa. Se o token mudar sem uma nova expiração, a expiração anterior deixa de valer. **Retorna:** `void`; a atualização é informada por `onHoldTokenUpdated`.
+Atualiza a sessão do mapa com `holdToken: string` e, opcionalmente, `expiresAt: string | null` em formato ISO 8601. Se o token mudar sem uma nova expiração, a validade anterior deixa de valer. A atualização é informada por `onHoldTokenUpdated`.
 
-### `requestState(): void`
+### `requestState()`
 
-**Recebe:** nenhum argumento. **Faz:** solicita o estado atual da seleção e da sessão. **Retorna:** `void`; o estado é entregue por `onState(state)`.
+Solicita o estado atual da seleção e da sessão. O resultado é entregue por `onState(state)`.
 
-### `setPricing(pricing: PricingRule[]): void`
+### `setPricing(pricing)`
 
-**Recebe:** uma lista de `PricingRule`. **Faz:** define os tipos de ingresso disponíveis por categoria; cada `categoryKey` deve corresponder à chave da categoria no Builder. **Retorna:** `void`; a escolha fica disponível em `MapObject.ticketType`.
+Define os tipos de ingresso disponíveis para cada categoria usando `pricing: PricingRule[]`. Cada `categoryKey` deve corresponder à chave da categoria no Builder. O tipo escolhido fica disponível em `MapObject.ticketType`.
 
-### `ensureValidHoldToken(): Promise<{ holdToken: string; expiresAt: string | null }>`
+### `ensureValidHoldToken()`
 
-**Recebe:** nenhum argumento. **Faz:** verifica se o hold token atual pode ser usado. **Retorna:** uma `Promise` com `{ holdToken, expiresAt }`; rejeita com `ReservaAquiApiError` se o token estiver ausente ou vencido.
+Verifica se o hold token atual pode ser usado. Retorna uma `Promise` com o token em `holdToken` e sua validade em `expiresAt`; rejeita com `ReservaAquiApiError` se o token estiver ausente ou vencido.
 
-### `getBuilder<T = unknown>(): Promise<T>`
+### `getBuilder()`
 
-**Recebe:** nenhum argumento. **Faz:** obtém a estrutura publicada do mapa do evento. **Retorna:** uma `Promise` com `{ builder: ... }`. Requer hold token válido na instância.
+Obtém a estrutura publicada do mapa do evento. Retorna uma `Promise` com a propriedade `builder`. Requer um hold token válido na instância.
 
-### `getInventory<T = unknown>(): Promise<T>`
+### `getInventory()`
 
-**Recebe:** nenhum argumento. **Faz:** obtém a disponibilidade atual dos objetos para a sessão. **Retorna:** uma `Promise` com `unavailable_labels`, `held_by_session_labels`, `session_id`, `session_expires_at`, `availability_mode`, `reservation_duration_minutes`, `window_starts_at` e `window_ends_at`. Requer hold token válido na instância.
+Obtém a disponibilidade atual dos objetos para a sessão. Retorna uma `Promise` com `unavailable_labels`, `held_by_session_labels`, `session_id`, `session_expires_at`, `availability_mode`, `reservation_duration_minutes`, `window_starts_at` e `window_ends_at`. Requer um hold token válido na instância.
 
-### `holdByLabel(label: string): Promise<InventoryStatusResponse>`
+### `holdByLabel(label)`
 
-**Recebe:** a label pública do objeto. **Faz:** solicita um hold para esse objeto. **Retorna:** uma `Promise` com `{ label, status, created }`; `status` informa o estado e `created` informa se o hold foi criado. A seleção visual não é alterada.
+Solicita um hold para o objeto identificado por `label: string`, sua label pública. Retorna uma `Promise` com `label`, `status` e `created`; `status` informa o estado e `created` indica se o hold foi criado por essa operação.
 
-### `releaseByLabel(label: string): Promise<InventoryStatusResponse>`
+### `releaseByLabel(label)`
 
-**Recebe:** a label pública do objeto. **Faz:** solicita a liberação desse objeto. **Retorna:** uma `Promise` com `{ label, status }`; `status` informa o novo estado. A seleção visual não é alterada.
+Solicita a liberação do objeto identificado por `label: string`, sua label pública. Retorna uma `Promise` com `label` e `status`, que informa o novo estado.
 
 Métodos que retornam `Promise` podem rejeitar com `ReservaAquiApiError`; nesses casos, `onError(action, message)` também é chamado.
 
