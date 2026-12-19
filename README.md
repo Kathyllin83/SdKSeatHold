@@ -12,188 +12,170 @@ Via CDN:
 <script src="https://cdn.jsdelivr.net/npm/@reserva-aqui/sdk/dist/reserva-aqui.umd.js"></script>
 ```
 
+Sem bundler, esse arquivo disponibiliza `ReservaAqui.SeatingChart` no navegador. Com npm, importe `SeatingChart` como nos exemplos abaixo.
+
 ---
 
 ## Guia de integração
 
-### Pré-requisitos — o que você precisa ter em mãos
+### O que você precisa
 
-| Dado | O que é | Exemplo |
-|---|---|---|
-| `workspaceKey` | Chave pública do workspace | `pub_abc123` |
-| `event` | **ID numérico** do evento na tabela `events` | `"42"` |
+| Dado | Onde usar |
+|---|---|
+| `workspaceKey` | Public key em Dashboard > Configurações > Chaves de integração. Pode ser enviada pelo frontend. |
+| `event` | ID numérico do evento no dashboard, como a string `"42"`. Não use nome, slug ou UUID. |
+| Private key | Só no backend, para confirmar a reserva depois do pagamento. Nunca envie ao navegador. |
 
-O SDK já aponta para o servidor oficial `https://engine.reservaqui.io`; não é necessário configurar URL base na integração.
+O SDK usa `https://engine.reservaqui.io`. Não é necessário configurar uma URL base.
 
-> **Atenção:** `event` deve ser o ID numérico (`42`), não um slug (`"meu-show"`) nem um UUID. Se passar errado, o backend rejeita todas as requisições com 4xx.
+### 1. Instale e renderize o mapa
 
----
+```bash
+npm install @reserva-aqui/sdk
+```
 
-### Passo 1 — Renderizar o mapa
+Crie o elemento HTML e inicialize o SDK depois que ele existir:
 
 ```html
 <div id="seat-map"></div>
+```
 
-<script type="module">
+```js
 import { SeatingChart } from '@reserva-aqui/sdk';
 
 const chart = new SeatingChart({
-  divId:        'seat-map',
-  workspaceKey: 'pub_abc123',
-  event:        'ID_DO_EVENTO',
-  simplified:   true,           // false usa a apresentação normal
+  divId: 'seat-map',
+  workspaceKey: PUBLIC_KEY,
+  event: EVENT_ID,
+}).render();
+```
 
-  // objects: [{ label, categoryKey, categoryLabel }] — tudo que ainda está disponível
-  onReady(eventId, objects) {
-    console.log('Mapa pronto', eventId, objects);
+`PUBLIC_KEY` e `EVENT_ID` são valores da sua integração. O elemento com o ID `seat-map` deve existir antes de chamar `render()`. O mapa cria sua própria sessão ao iniciar sem `holdToken`.
+
+### 2. Guarde e reutilize a sessão do comprador
+
+O hold token (também chamado de session token pela API) identifica os holds de um comprador. O embed cria o token ao iniciar a primeira sessão e o SDK o entrega a `onHoldTokenCreated`. O SDK não gera, persiste, renova nem troca esse token automaticamente. Para retomar o mesmo carrinho, o integrador guarda token e expiração e os envia na configuração da próxima instância.
+
+Este exemplo guarda a sessão na aba atual. `CART_ID` deve identificar o carrinho, para compradores diferentes não compartilharem o mesmo token:
+
+```js
+const storageKey = `reservaqui:session:${EVENT_ID}:${CART_ID}`;
+const saved = sessionStorage.getItem(storageKey);
+const session = saved ? JSON.parse(saved) : null;
+
+let chart;
+let activeHoldToken = session?.holdToken ?? null;
+let heldItems = [];
+
+chart = new SeatingChart({
+  divId: 'seat-map',
+  workspaceKey: PUBLIC_KEY,
+  event: EVENT_ID,
+  ...(session ? {
+    holdToken: session.holdToken,
+    holdTokenExpiresAt: session.expiresAt,
+  } : {}),
+
+  onHoldTokenCreated(holdToken, expiresAt) {
+    activeHoldToken = holdToken;
+    sessionStorage.setItem(storageKey, JSON.stringify({ holdToken, expiresAt }));
   },
 
-  // items: [{ label: 'C-14', categoryKey: '1', categoryLabel: 'Fila C', ticketType: { id: 'meia', label: 'Meia', price: 60, currency: 'BRL' } }]
+  onReady() {
+    chart.requestState();
+  },
+
+  onState(state) {
+    activeHoldToken = state.holdToken ?? activeHoldToken;
+    heldItems = state.selectedItems;
+    updateCart(heldItems); // conecte esta função ao carrinho da sua aplicação
+  },
+
   onSelectionChanged(items) {
-    console.log('Seleção atual:', items);
+    showSelectionPreview(items); // mudança visual; ainda não confirma o hold
+  },
+
+  onHoldCreated(holdToken, expiresAt, items) {
+    activeHoldToken = holdToken;
+    heldItems = items; // seleção que ficou mantida depois da atualização dos holds
+    sessionStorage.setItem(storageKey, JSON.stringify({ holdToken, expiresAt }));
+    updateCart(heldItems);
+  },
+
+  onHoldReleased(items) {
+    const releasedLabels = new Set(items.map((item) => item.label));
+    heldItems = heldItems.filter((item) => !releasedLabels.has(item.label));
+    updateCart(heldItems);
+  },
+
+  onHoldTokenExpired() {
+    activeHoldToken = null;
+    heldItems = [];
+    sessionStorage.removeItem(storageKey);
+    updateCart(heldItems);
   },
 
   onError(action, message) {
-    console.error('Erro Reserva Aqui:', action, message);
-  },
-}).render();
-</script>
-```
-
----
-
-### Passo 2 — Fornecer o hold token
-
-A sessão pertence ao integrador. Passe o token e, se souber, a validade dele na configuração:
-
-```js
-let chart;
-function createChart() {
-  const savedSession = JSON.parse(sessionStorage.getItem('reserva-aqui-session') || 'null');
-  chart = new SeatingChart({
-    divId: 'seat-map',
-    workspaceKey: 'pub_abc123',
-    event: '42',
-    holdToken: savedSession?.holdToken,
-    holdTokenExpiresAt: savedSession?.expiresAt,
-    onHoldTokenCreated(holdToken, expiresAt) {
-      sessionStorage.setItem('reserva-aqui-session', JSON.stringify({ holdToken, expiresAt }));
-    },
-    onHoldTokenExpired(expiredToken, expiresAt) {
-      console.log('Token expirado', { expiredToken, expiresAt });
-      sessionStorage.removeItem('reserva-aqui-session');
-      // O mapa mostra a mensagem para o cliente atualizar a página.
-      // No reload, sem o token vencido, o embed cria uma sessão nova.
-    },
-  }).render();
-}
-createChart();
-```
-
-Se quiser restaurar uma sessão em uma recarga normal da página, o integrador pode passar seu token salvo em `holdToken` e `holdTokenExpiresAt`. A recriação feita após expiração deve omitir esses dois valores.
-
-O SDK e o embed não persistem nem renovam a sessão existente. Se a validade for conhecida, o SDK emite `onHoldTokenExpired` ao expirar. Se não for conhecida, o evento é emitido quando a API rejeitar o token. O embed limpa a seleção e mostra ao cliente que deve atualizar a página. No callback, o integrador deve apagar o token expirado da sessão persistida. Assim, ao atualizar a página, o mapa inicia sem o token antigo e o embed cria uma sessão nova. Se o token vencido continuar salvo e for repassado, a sessão expirará novamente.
-
----
-
-### Passo 3 — Fazer hold por label
-
-```js
-// label é o campo "label" do inventário (ex: "A-1", "Mesa 3")
-// NÃO é o objectId do builder
-const result = await chart.holdByLabel('A-1');
-// result: { label: 'A-1', status: 'held', created: true }
-```
-
-Para liberar:
-
-```js
-await chart.releaseByLabel('A-1');
-```
-
-> **Como obter o label correto?** Chame `getInventory()` e use o campo `label` de cada item:
-
-```js
-const inventory = await chart.getInventory();
-// inventory.items[n].label  ← use este valor no holdByLabel()
-```
-
----
-
-### Passo 4 — Receber o evento de hold criado
-
-Quando o mapa interno cria um hold, o SDK dispara `onHoldCreated`:
-
-```js
-const chart = new SeatingChart({
-  // ...
-  onHoldCreated(holdToken, expiresAt, items) {
-    // items também trazem ticketType quando multipricing está ativo
-    fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ holdToken, items }),
-    });
+    console.error('Reserva Aqui:', action, message);
   },
 }).render();
 ```
 
----
+`updateCart` e `showSelectionPreview` são funções da sua interface. Ao retomar um token salvo, `onReady` seguido de `requestState()` devolve a seleção que já estava em hold. Se não passar token na criação de outra instância, o embed abre uma sessão nova e não retoma os holds anteriores.
 
-### Fluxo completo em código
+Para manter o carrinho só na mesma aba, `sessionStorage` sobrevive a recargas. Se precisar recuperar o carrinho em outra aba, navegador ou dispositivo, seu backend pode guardar o token recebido no callback e devolvê-lo ao mesmo carrinho. É o mapa que emite o token; seu sistema o guarda e o fornece de volta.
+
+Quando `onHoldTokenExpired` ocorrer, apague o token persistido. Para iniciar uma sessão nova sem recarregar a página, chame `destroy()` e crie outra instância omitindo `holdToken` e `holdTokenExpiresAt`. O SDK não renova a sessão.
+
+### 3. Deixe o mapa gerenciar a seleção normal
+
+Ao selecionar lugares no mapa, o embed cria os holds automaticamente. Ao retirar lugares da seleção, ele os libera. Não chame `holdByLabel()` em paralelo com essa seleção: isso cria um segundo fluxo de hold para o mesmo lugar.
+
+- `onSelectionChanged(items)` informa a seleção visual enquanto o mapa processa a operação.
+- `onHoldCreated(holdToken, expiresAt, items)` informa que a atualização dos holds terminou. `items` é a seleção que ficou mantida; cada item tem `label`, `categoryKey` e `categoryLabel`.
+- `onHoldReleased(items)` informa quais objetos foram liberados para removê-los do carrinho.
+- `onReady(eventId, objects)` fornece os objetos disponíveis. Use `object.label` como label pública da API; `getInventory()` não retorna uma propriedade `items`.
+
+### 4. Confirme a compra no seu backend
+
+Depois que o pagamento for aprovado, envie as labels mantidas e o hold token para uma rota do seu backend. Seu backend chama `POST https://engine.reservaqui.io/api/book` com Event ID, Public key, Private key, Session token no header `X-Reservaqui-Session-Token` e JSON `{ "labels": ["C-14", "C-15"] }`. A resposta `204 No Content` confirma a reserva. A private key fica somente no backend. Veja a chamada completa em [Operações privadas na API](https://engine.reservaqui.io/docs#api-admin).
+
+Se a API responder `409`, algum lugar não pode mais ser confirmado. Não marque a reserva como concluída; atualize o carrinho para o comprador escolher novamente.
+
+Quando o comprador sair sem concluir, não precisa chamar release: os holds expiram com a sessão e são liberados automaticamente. Use uma chamada de release apenas se seu fluxo precisar devolver os lugares antes do vencimento.
+
+### 5. Trate falhas das chamadas diretas
+
+`getBuilder()`, `getInventory()`, `holdByLabel()` e `releaseByLabel()` rejeitam a Promise em caso de falha e também chamam `onError(action, message)`. O objeto rejeitado expõe `message`, `status` HTTP e `payload`, que contém o JSON da API. No corpo de erro da API, o código estável está em `payload.error`; `error.code` pode não estar definido para erros HTTP.
 
 ```js
-import { SeatingChart } from '@reserva-aqui/sdk';
+try {
+  await chart.getInventory();
+} catch (error) {
+  const domainCode = error.payload?.error ?? error.code;
 
-const chart = new SeatingChart({
-  divId:        'seat-map',
-  workspaceKey: 'pub_abc123',
-  event:        '42',
-
-  onReady: () => console.log('Mapa pronto'),
-  onError: (action, msg) => console.error(action, msg),
-}).render();
-
-// Quando o usuário clicar em "Reservar":
-async function reservar(label) {
-  try {
-    await chart.ensureValidHoldToken();        // 1. valida token fornecido pelo integrador
-    const result = await chart.holdByLabel(label); // 2. faz o hold
-    console.log('Hold criado:', result);
-  } catch (err) {
-    console.error('Falha no hold:', err.status, err.code, err.message);
+  if (error.status === 401 && domainCode === 'invalid_or_expired_session_token') {
+    sessionStorage.removeItem(storageKey);
+    // Avise o comprador. Crie uma instância nova sem o token antigo para nova sessão.
+  } else if (error.status === 409) {
+    // O lugar está indisponível; atualize o carrinho e peça outra escolha.
+  } else {
+    console.error(error.message);
   }
 }
 ```
 
----
+`onError` recebe somente `action` e `message`; use-o para registrar falhas do mapa. Nas chamadas diretas, use `try/catch` para acessar status e payload e para tomar decisões, evitando tratar a mesma falha duas vezes.
 
-## Headers enviados automaticamente
+### Usar chamadas diretas de hold/release
 
-O SDK injeta esses headers em **todas** as requisições protegidas:
+`chart.holdByLabel(label)` e `chart.releaseByLabel(label)` chamam a API fora da seleção visual do mapa. Use-os somente num fluxo próprio que não use a seleção interativa do embed. Aguarde `onHoldTokenCreated` na primeira abertura ou inicie com token salvo antes de chamar esses métodos. A label vem de `MapObject.label`, recebida por `onReady`, `onSelectionChanged` ou `onHoldCreated` — não use `objectId` do Builder. Estes métodos usam as rotas sem janela de horário e não atualizam o mapa visualmente.
 
-| Header | Valor |
-|---|---|
-| `X-SeatHold-Event-Id` | `config.event` (ID numérico) |
-| `X-SeatHold-Public-Key` | `config.workspaceKey` |
-| `X-SeatHold-Session-Token` | token fornecido pelo integrador |
+`getInventory()` retorna dados de disponibilidade, por exemplo `unavailable_labels` e `held_by_session_labels`; não retorna `items[n].label`.
 
-Todas as requisições também enviam `credentials: 'include'` para suportar cookies CSRF em ambientes browser.
+> **Eventos TIMED:** `SeatingChart` não expõe `starts_at`. Não use o SDK para carregar uma janela ou criar holds de evento TIMED. A API tem rotas `/timed` que exigem `starts_at` em UTC; uma integração própria precisa enviar esse valor.
 
 ---
-
-## Erros comuns e o que fazer
-
-| Status | Código | Causa | Solução |
-|---|---|---|---|
-| 4xx | — | `event` não é numérico | Usar o ID numérico do evento, não slug |
-| 401/403 | `invalid_or_expired_session_token` | Token expirou ou é inválido | Tratar `onHoldTokenExpired`, destruir o chart e criar uma instância nova sem o token vencido |
-| 404 | — | Label errado no path | Confirmar que o label vem de `getInventory()`, não do objectId do builder |
-| 419 | — | Cookie CSRF ausente | SDK já envia `credentials: 'include'` desde a v0.1.17 |
-| 4xx | `workspace_key_required` | Header público ausente | Verificar que `workspaceKey` está correto |
-
----
-
 ## Multiprice (opcional)
 
 ```js
@@ -247,7 +229,7 @@ Após `onHoldTokenExpired`, descarte o chart e crie outro sem o token vencido. O
 ## Referência rápida de métodos
 
 ```js
-chart.render()                         // monta o iframe
+chart.render()                          // monta o iframe
 chart.destroy()                        // remove o iframe e listeners
 
 await chart.ensureValidHoldToken()     // valida o token; não cria nem renova
@@ -255,8 +237,8 @@ chart.updateHoldToken(token, expiresAt) // sincroniza token fornecido pelo integ
 
 await chart.getBuilder()               // GET /api/render-map/builder
 await chart.getInventory()             // GET /api/render-map/inventory
-await chart.holdByLabel('A-1')         // POST /api/A-1/hold
-await chart.releaseByLabel('A-1')      // POST /api/A-1/release
+await chart.holdByLabel('A-1')          // POST /api/A-1/hold; fluxo direto, sem sincronizar o mapa
+await chart.releaseByLabel('A-1')       // POST /api/A-1/release; fluxo direto, sem sincronizar o mapa
 
 chart.setSelectedObjects(['A-1', 'A-2']) // seleciona por labels públicos do mapa
 chart.holdCreated(token, expiresAt)    // notifica o iframe de um hold externo
@@ -276,7 +258,7 @@ type SeatingChartConfig = {
   workspaceKey: string;
   event: string;                        // ID do evento
   simplified?: boolean;                 // padrão: false
-  environment?: 'production' | 'sandbox';
+  environment?: 'production' | 'sandbox'; // declarado no tipo, mas não altera o host usado
   holdToken?: string;
   holdTokenExpiresAt?: string | null;
   pricing?: PricingRule[];
@@ -287,7 +269,7 @@ type SeatingChartConfig = {
   onObjectClicked?: (objectType: string, object: MapObject) => void;
   onCategoryChanged?: (categoryKey: string | null, categoryLabel: string | null) => void;
   onViewChanged?: (zoom: number, position: { x: number; y: number }) => void;
-  onHoldCreated?: (holdToken, expiresAt, items: MapObject[]) => void;
+  onHoldCreated?: (holdToken: string, expiresAt: string | null, items: MapObject[]) => void;
   onHoldReleased?: (items: MapObject[]) => void;
   onState?: (state: SessionState) => void;
   onHoldTokenCreated?: (holdToken: string, expiresAt: string) => void;
