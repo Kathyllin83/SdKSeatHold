@@ -30,7 +30,6 @@ export declare class ReservaAqui {
     private send;
     private handleMessage;
     private buildEmbedUrl;
-    private getApiBaseUrl;
     private buildHeaders;
     private getProtectedJson;
     private postProtectedJson;

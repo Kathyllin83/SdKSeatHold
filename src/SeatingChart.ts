@@ -32,6 +32,8 @@ export class ReservaAqui {
       throw new Error(`[ReservaAqui] Element #${this.config.divId} not found.`);
     }
 
+    this.destroy();
+
     const url = this.buildEmbedUrl();
     this.iframeOrigin = new URL(RESERVA_AQUI_BASE_URL).origin;
 
@@ -240,6 +242,7 @@ export class ReservaAqui {
     const params = new URLSearchParams({
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
+      ...(typeof window !== 'undefined' ? { parentOrigin: window.location.origin } : {}),
       ...(this.holdToken ? { session_token: this.holdToken } : {}),
       ...(this.holdTokenExpiresAt ? { session_expires_at: this.holdTokenExpiresAt } : {}),
       simplified: String(this.config.simplified ?? false),
@@ -249,11 +252,7 @@ export class ReservaAqui {
     return `${base}/embed/render?${params.toString()}`;
   }
 
-  private getApiBaseUrl(): string {
-    return RESERVA_AQUI_BASE_URL;
-  }
-
-  private buildHeaders(includeHoldToken: boolean, holdToken?: string, includeEnvironment: boolean = false): HeadersInit {
+  private buildHeaders(includeHoldToken: boolean, holdToken?: string): HeadersInit {
     const headers: Record<string, string> = {
       'X-SeatHold-Event-Id': this.config.event,
       'X-SeatHold-Public-Key': this.config.workspaceKey,
@@ -267,15 +266,11 @@ export class ReservaAqui {
       headers['X-SeatHold-Session-Token'] = resolvedHoldToken;
     }
 
-    if (includeEnvironment && this.config.environment) {
-      headers['X-SeatHold-Environment'] = this.config.environment;
-    }
-
     return headers;
   }
 
   private async getProtectedJson<T>(path: string): Promise<T> {
-    const response = await fetch(`${this.getApiBaseUrl()}${path}`, {
+    const response = await fetch(`${RESERVA_AQUI_BASE_URL}${path}`, {
       method: 'GET',
       credentials: 'include',
       headers: this.buildHeaders(true),
@@ -288,7 +283,7 @@ export class ReservaAqui {
   }
 
   private async postProtectedJson<T>(path: string): Promise<T> {
-    const response = await fetch(`${this.getApiBaseUrl()}${path}`, {
+    const response = await fetch(`${RESERVA_AQUI_BASE_URL}${path}`, {
       method: 'POST',
       credentials: 'include',
       headers: this.buildHeaders(true),

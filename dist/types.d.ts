@@ -5,7 +5,6 @@ export type TicketType = {
     price?: number | null;
     currency?: string | null;
 };
-export type ReservaAquiEnvironment = 'production' | 'sandbox';
 export type InventoryStatusResponse = {
     label: string;
     status: 'available' | 'held' | string;
@@ -136,8 +135,6 @@ export type ReservaAquiConfig = {
     event: string;
     /** Use the simplified public map presentation; defaults to false. */
     simplified?: boolean;
-    /** Optional backend environment for hold-token creation */
-    environment?: ReservaAquiEnvironment;
     /** Optional hold token supplied by the integrator */
     holdToken?: string;
     /** Expiration of the integrator-provided hold token, when known */

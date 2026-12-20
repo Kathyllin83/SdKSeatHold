@@ -1,11 +1,11 @@
-# @reserva-aqui/sdk
+# reservaqui
 
 SDK JavaScript para exibir o mapa interativo da Reserva Aqui em um `iframe` e receber os eventos enviados pelo mapa.
 
 ## Instalação
 
 ```bash
-npm install @reserva-aqui/sdk
+npm install reservaqui
 ```
 
 ## Inicialização
@@ -17,7 +17,7 @@ O elemento indicado por `divId` precisa existir antes de chamar `render()`.
 ```
 
 ```js
-import { ReservaAqui } from '@reserva-aqui/sdk';
+import { ReservaAqui } from 'reservaqui';
 
 const chart = new ReservaAqui({
   divId: 'chart',
