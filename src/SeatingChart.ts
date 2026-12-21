@@ -8,7 +8,37 @@ import type {
   SectionSummary,
 } from './types';
 
-export const RESERVA_AQUI_BASE_URL = 'https://engine.reservaqui.io';
+const productionBaseUrl = 'https://engine.reservaqui.io';
+
+function resolveDevelopmentBaseUrl(): string | undefined {
+  if (!import.meta.env.DEV) {
+    return undefined;
+  }
+
+  const configuredUrl = import.meta.env.VITE_RESERVA_AQUI_ENGINE_URL?.trim();
+  if (!configuredUrl) {
+    return undefined;
+  }
+
+  try {
+    const url = new URL(configuredUrl);
+    if (
+      typeof window !== 'undefined'
+      && window.location.hostname === 'host.docker.internal'
+      && ['localhost', '127.0.0.1'].includes(url.hostname)
+    ) {
+      url.hostname = 'host.docker.internal';
+    }
+
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+const developmentBaseUrl = resolveDevelopmentBaseUrl();
+
+export const RESERVA_AQUI_BASE_URL = developmentBaseUrl || productionBaseUrl;
 
 export class ReservaAqui {
   private readonly config: ReservaAquiConfig;

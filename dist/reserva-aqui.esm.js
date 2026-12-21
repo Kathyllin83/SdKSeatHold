@@ -1,5 +1,6 @@
-const a = "https://engine.reservaqui.io";
-class q {
+const _ = "https://engine.reservaqui.io";
+const q = void 0, h = q || _;
+class S {
   constructor(e) {
     this.iframe = null, this.messageHandler = null, this.iframeOrigin = "", this.categories = [], this.sessionExpired = !1, this.config = e, this.holdToken = e.holdToken ?? null, this.holdTokenExpiresAt = e.holdTokenExpiresAt ?? null;
   }
@@ -9,11 +10,11 @@ class q {
       throw new Error(`[ReservaAqui] Element #${this.config.divId} not found.`);
     this.destroy();
     const s = this.buildEmbedUrl();
-    this.iframeOrigin = new URL(a).origin;
+    this.iframeOrigin = new URL(h).origin;
     const i = document.createElement("iframe");
     return i.src = s, i.style.width = this.resolveSize(this.config.width, "100%"), i.style.height = this.resolveSize(this.config.height, "600px"), i.style.border = "none", i.allow = "fullscreen", this.iframe = i, e.innerHTML = "", e.appendChild(i), this.messageHandler = (t) => {
-      var r;
-      t.origin !== this.iframeOrigin || t.source !== ((r = this.iframe) == null ? void 0 : r.contentWindow) || this.handleMessage(t.data);
+      var o;
+      t.origin !== this.iframeOrigin || t.source !== ((o = this.iframe) == null ? void 0 : o.contentWindow) || this.handleMessage(t.data);
     }, window.addEventListener("message", this.messageHandler), this;
   }
   destroy() {
@@ -33,9 +34,9 @@ class q {
     this.send({ type: "reserva-aqui:release_hold" });
   }
   updateHoldToken(e, s) {
-    var t, r;
+    var t, o;
     if (this.sessionExpired) {
-      (r = (t = this.config).onError) == null || r.call(t, "updateHoldToken", "The token expired. Destroy this chart and create a new ReservaAqui instance.");
+      (o = (t = this.config).onError) == null || o.call(t, "updateHoldToken", "The token expired. Destroy this chart and create a new ReservaAqui instance.");
       return;
     }
     const i = e !== this.holdToken;
@@ -90,22 +91,22 @@ class q {
     this.iframe.contentWindow.postMessage(e, this.iframeOrigin);
   }
   handleMessage(e) {
-    var s, i, t, r, o, n, h, d, l, c, u, p, g, f, k, m, y, T, v, E, x, w, b;
+    var s, i, t, o, r, n, a, d, l, c, u, p, g, f, k, m, y, T, v, E, x, w, b;
     switch (e.type) {
       case "reserva-aqui:ready":
         this.categories = e.categories ?? [], this.config.pricing && this.config.pricing.length > 0 && this.validateAndSetPricing(this.config.pricing, e.categories), (i = (s = this.config).onReady) == null || i.call(s, e.eventId, e.objects ?? []);
         break;
       case "reserva-aqui:selection_changed":
-        (r = (t = this.config).onSelectionChanged) == null || r.call(t, e.items ?? []);
+        (o = (t = this.config).onSelectionChanged) == null || o.call(t, e.items ?? []);
         break;
       case "reserva-aqui:object_clicked":
-        (n = (o = this.config).onObjectClicked) == null || n.call(o, e.objectType, e.object);
+        (n = (r = this.config).onObjectClicked) == null || n.call(r, e.objectType, e.object);
         break;
       case "reserva-aqui:category_changed":
         (l = (d = this.config).onCategoryChanged) == null || l.call(
           d,
           e.categoryKey,
-          e.categoryLabel ?? ((h = this.categories.find((A) => A.key === e.categoryKey)) == null ? void 0 : h.label) ?? null
+          e.categoryLabel ?? ((a = this.categories.find((A) => A.key === e.categoryKey)) == null ? void 0 : a.label) ?? null
         );
         break;
       case "reserva-aqui:view_changed":
@@ -140,7 +141,7 @@ class q {
     }
   }
   buildEmbedUrl() {
-    const e = a, s = new URLSearchParams({
+    const e = h, s = new URLSearchParams({
       event_id: this.config.event,
       workspace_key: this.config.workspaceKey,
       ...typeof window < "u" ? { parentOrigin: window.location.origin } : {},
@@ -166,7 +167,7 @@ class q {
     return i;
   }
   async getProtectedJson(e) {
-    const s = await fetch(`${a}${e}`, {
+    const s = await fetch(`${h}${e}`, {
       method: "GET",
       credentials: "include",
       headers: this.buildHeaders(!0)
@@ -176,7 +177,7 @@ class q {
     return i;
   }
   async postProtectedJson(e) {
-    const s = await fetch(`${a}${e}`, {
+    const s = await fetch(`${h}${e}`, {
       method: "POST",
       credentials: "include",
       headers: this.buildHeaders(!0)
@@ -195,9 +196,9 @@ class q {
     }
   }
   createApiError(e, s, i) {
-    var n, h;
-    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, r = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, o = new Error(r ?? `ReservaAqui request failed for ${e}`);
-    return o.code = t, o.status = s, o.payload = i, (h = (n = this.config).onError) == null || h.call(n, e, o.message), t === "invalid_or_expired_session_token" && this.notifySessionExpired(this.holdToken, this.holdTokenExpiresAt, !0), o;
+    var n, a;
+    const t = typeof i == "object" && i !== null && "code" in i ? String(i.code) : void 0, o = typeof i == "object" && i !== null && "message" in i ? String(i.message) : void 0, r = new Error(o ?? `ReservaAqui request failed for ${e}`);
+    return r.code = t, r.status = s, r.payload = i, (a = (n = this.config).onError) == null || a.call(n, e, r.message), t === "invalid_or_expired_session_token" && this.notifySessionExpired(this.holdToken, this.holdTokenExpiresAt, !0), r;
   }
   isHoldTokenExpired() {
     if (!this.holdTokenExpiresAt) return !1;
@@ -205,15 +206,15 @@ class q {
     return Number.isFinite(e) && e <= Date.now();
   }
   notifySessionExpired(e, s, i) {
-    var t, r;
-    this.sessionExpired || (this.sessionExpired = !0, this.holdToken = null, this.holdTokenExpiresAt = null, i && this.send({ type: "reserva-aqui:hold_token_expired", holdToken: e, expiresAt: s }), (r = (t = this.config).onHoldTokenExpired) == null || r.call(t, e, s));
+    var t, o;
+    this.sessionExpired || (this.sessionExpired = !0, this.holdToken = null, this.holdTokenExpiresAt = null, i && this.send({ type: "reserva-aqui:hold_token_expired", holdToken: e, expiresAt: s }), (o = (t = this.config).onHoldTokenExpired) == null || o.call(t, e, s));
   }
   resolveSize(e, s) {
     return e == null ? s : typeof e == "number" ? `${e}px` : e;
   }
 }
 export {
-  a as RESERVA_AQUI_BASE_URL,
-  q as ReservaAqui,
-  q as SeatingChart
+  h as RESERVA_AQUI_BASE_URL,
+  S as ReservaAqui,
+  S as SeatingChart
 };

@@ -1,5 +1,5 @@
 import type { InventoryStatusResponse, PricingRule, ReservaAquiConfig } from './types';
-export declare const RESERVA_AQUI_BASE_URL = "https://engine.reservaqui.io";
+export declare const RESERVA_AQUI_BASE_URL: string;
 export declare class ReservaAqui {
     private readonly config;
     private iframe;
